@@ -32,8 +32,18 @@ class Performance(models.Model):
 
     main_image = models.BinaryField(null=True, blank=True)
     detail_image = models.BinaryField(null=True, blank=True)
+
+    performer = models.ForeignKey(
+        'Performer',
+        on_delete=models.CASCADE,
+        null=True, # 데이터 채운 후 false로 변경 필요
+        db_column='performer_id',
+    )
     agency_name = models.CharField(max_length=100)
     ticket_open_datetime = models.DateTimeField()
+
+    is_hot = models.BooleanField(default=False)
+    tags = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = 'performances'
