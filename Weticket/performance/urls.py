@@ -20,11 +20,7 @@ urlpatterns = [
    path('available/', AvailablePerformanceList.as_view(), name='available-performance-list'),
    path('list/', PerformanceList.as_view(), name='performance-list'),
    path('<int:performance_id>/', PerformanceDetailView.as_view(), name='performance-detail'),
-<<<<<<< HEAD
 
-=======
-   
->>>>>>> feat/model-implementation
    # Swagger UI 경로 추가
    path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
    # (선택) ReDoc UI 경로도 추가 가능
