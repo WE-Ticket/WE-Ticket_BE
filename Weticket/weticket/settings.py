@@ -39,7 +39,16 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 
     # 설치 앱
-    'rest_framework',
+    'rest_framework', # Django REST Framework
+    'drf_yasg',  # Swagger 문서화
+    'drf_spectacular',  # OpenAPI 문서화
+
+    # 만든 앱 추가 
+    'performance.apps.PerformanceConfig', 
+    'user.apps.UserConfig', 
+    'ticket.apps.TicketConfig', 
+    'transfer.apps.TransferConfig', 
+    'report.apps.ReportConfig',
 ]
 
 MIDDLEWARE = [
