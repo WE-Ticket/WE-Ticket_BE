@@ -40,6 +40,13 @@ INSTALLED_APPS = [
 
     # 설치 앱
     'rest_framework',
+
+    # 만든 앱 추가 
+    'performance.apps.PerformanceConfig', 
+    'user.apps.UserConfig', 
+    'ticket.apps.TicketConfig', 
+    'transfer.apps.TransferConfig', 
+    'report.apps.ReportConfig',
 ]
 
 MIDDLEWARE = [

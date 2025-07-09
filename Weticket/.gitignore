@@ -1,9 +1,4 @@
 ### Django ###
-performance/
-report/
-ticket/
-transfer/
-user/
 *.log
 *.pot
 *.pyc
