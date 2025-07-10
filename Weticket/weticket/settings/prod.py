@@ -2,7 +2,7 @@ import os
 from .base import *  # noqa
 
 DEBUG = False
-ALLOWED_HOSTS = os.getenv.list('DJANGO_ALLOWED_HOSTS')
+ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', '127.0.0.1').split(',')
 
 DATABASES = {
     'default': {
