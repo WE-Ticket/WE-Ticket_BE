@@ -1,0 +1,44 @@
+services:
+  # MySQL 데이터베이스 컨테이너
+  db:
+    container_name: db
+    image: mysql:8.0
+    platform: linux/amd64
+    restart: always
+    environment:
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_ROOT_PASSWORD: mysql
+      MYSQL_DATABASE: weticket_db
+    expose:
+      - 3306
+    ports:
+      - "3307:3306"
+    env_file:
+      - .env
+    volumes:
+      - dbdata:/var/lib/mysql
+
+  # Django Web 컨테이너
+  web:
+    container_name: web
+    build: .
+    command: sh -c "cd /app && python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    environment:
+      DATABASE_NAME: weticket_db
+      DATABASE_USER: root
+      DATABASE_PASSWORD: mysql
+      DATABASE_HOST: db
+      DATABASE_PORT: 3306
+      DJANGO_SETTINGS_MODULE: weticket.settings.dev
+    restart: always
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./Weticket:/app
+    depends_on:
+      - db
+    env_file:
+      - .env
+
+volumes:
+  dbdata:
