@@ -1,5 +1,65 @@
 from rest_framework import serializers
-from .models import User, AgencyUser
+from .models import *
+
+
+TERM_TYPE_CHOICES = UserAgreement.TERM_TYPE_CHOICES
+TERM_TYPE_KEYS = [choice[0] for choice in TERM_TYPE_CHOICES]
+
+class UserAgreementSerializer(serializers.Serializer):
+    termType = serializers.ChoiceField(choices=TERM_TYPE_CHOICES)
+    agreed = serializers.BooleanField()
+    agreedAt = serializers.DateField()
+
+class SignUpSerializer(serializers.ModelSerializer):
+    agreements = UserAgreementSerializer(many=True)
+
+    class Meta:
+        model = User
+        fields = [
+            'full_name',
+            'login_id',
+            'phone_number',
+            'login_password',
+            'agreements'
+        ]
+        extra_kwargs = {
+            'login_password': {'write_only': True}
+        }
+
+    def validate(self, data):
+        # 이름 + 휴대폰 번호 중복 회원 체크
+        if User.objects.filter(full_name=data['full_name'], phone_number=data['phone_number']).exists():
+            raise serializers.ValidationError("이미 가입된 회원입니다.")
+        return data
+
+    def create(self, validated_data):
+        agreements_data = validated_data.pop('agreements')
+        user = User.objects.create(**validated_data)
+
+        for agreement in agreements_data:
+            UserAgreement.objects.create(
+                user=user,
+                term_type=agreement['termType'],
+                agreed=agreement['agreed'],
+                agreed_at=agreement['agreedAt']
+            )
+
+        return user
+
+class LoginSerializer(serializers.Serializer):
+    login_id = serializers.CharField()
+    login_password = serializers.CharField()
+
+    def validate(self, data):
+        try:
+            user = User.objects.get(login_id=data['login_id'])
+        except User.DoesNotExist:
+            raise serializers.ValidationError("존재하지 않는 아이디입니다.")
+
+        if user.login_password != data['login_password']:
+            raise serializers.ValidationError("비밀번호가 일치하지 않습니다.")
+
+        return data
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:

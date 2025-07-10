@@ -16,6 +16,8 @@ schema_view = get_schema_view(
 app_name = 'user'
 
 urlpatterns = [
+   path('signup/', SignUpView.as_view(), name='signup'),
+   path('login/', LoginView.as_view(), name='login'),
 
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),

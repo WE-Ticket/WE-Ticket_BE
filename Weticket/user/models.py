@@ -1,5 +1,6 @@
 from django.db import models
 from django.utils import timezone
+from django.core.exceptions import ValidationError
 
 # Create your models here.
 
@@ -10,6 +11,15 @@ class User(models.Model):
         ('mobile_id', 'mobile_id'),
         ('general', 'general'),
     ]
+
+    AGREEMENT_TYPE_CHOICES = [
+        ('terms_of_service', '이용약관'),
+        ('privacy_policy', '개인정보처리방침'),
+        # 향후 필요시 추가
+        # ('marketing', '마케팅 수신 동의'),
+    ]
+
+    AGREEMENT_TYPE_KEYS = [choice[0] for choice in AGREEMENT_TYPE_CHOICES]
 
     user_id = models.AutoField(primary_key=True, db_column='user_id')
     login_id = models.CharField(max_length=50, unique=True)
@@ -25,6 +35,7 @@ class User(models.Model):
     phone_number = models.CharField(max_length=20, null=True, blank=True)
     push_notification_enabled = models.BooleanField(default=True)
     message_notification_enabled = models.BooleanField(default=True)
+
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -32,6 +43,29 @@ class User(models.Model):
 
     def __str__(self):
         return self.login_id
+    
+class UserAgreement(models.Model):
+    TERM_TYPE_CHOICES = [
+        ('SERVICE_TERMS', '서비스 이용약관'),
+        ('PRIVACY_POLICY', '개인정보 처리방침'),
+        # 필요한 항목은 여기 추가 가능
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='agreements')
+    term_type = models.CharField(max_length=50, choices=TERM_TYPE_CHOICES)
+    agreed = models.BooleanField(default=False)
+    agreed_at = models.DateField()
+
+    @classmethod
+    def get_term_type_keys(cls):
+        return [key for key, _ in cls.TERM_TYPE_CHOICES]
+
+    class Meta:
+        db_table = 'user_agreements'
+        unique_together = ('user', 'term_type')  # 사용자당 약관 1개만 저장되도록
+
+    def __str__(self):
+        return f"{self.user.login_id} - {self.term_type} ({'동의' if self.agreed else '비동의'})"
 
 
 # 기획사측 공연 관리자
