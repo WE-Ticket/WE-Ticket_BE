@@ -23,6 +23,10 @@ then
   sudo chmod +x /usr/local/bin/docker-compose
 fi
 
+# 기존 orphan 컨테이너 정리 
+echo "stop and remove old containers (with orphans)"
+sudo docker-compose -f /home/ubuntu/srv/ubuntu/docker-compose.prod.yml down --remove-orphans
+
 # Docker Compose로 서버 빌드 및 실행
 echo "start docker-compose up: ubuntu"
 sudo docker-compose -f /home/ubuntu/srv/ubuntu/docker-compose.prod.yml up --build -d
