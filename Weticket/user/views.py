@@ -1,3 +1,77 @@
 from django.shortcuts import render
+from rest_framework import status, views
+from rest_framework.response import Response
+from .serializers import *
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
+from .models import *
 
+
+term_type_keys = UserAgreement.get_term_type_keys()
 # Create your views here.
+class SignUpView(views.APIView):
+
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "full_name": openapi.Schema(type=openapi.TYPE_STRING),
+                "login_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "phone_number": openapi.Schema(type=openapi.TYPE_STRING),
+                "login_password": openapi.Schema(type=openapi.TYPE_STRING),
+                "agreements": openapi.Schema(
+                    type=openapi.TYPE_ARRAY,
+                    items=openapi.Schema(
+                        type=openapi.TYPE_OBJECT,
+                        properties={
+                            "termType": openapi.Schema(
+                                type=openapi.TYPE_STRING,
+                                enum=term_type_keys
+                            ),
+                            "agreed": openapi.Schema(type=openapi.TYPE_BOOLEAN),
+                            "agreedAt": openapi.Schema(type=openapi.TYPE_STRING, format="date"),
+                        },
+                        required=["termType", "agreed", "agreedAt"]
+                    )
+                )
+            },
+            required=["full_name", "login_id", "phone_number", "login_password", "agreements"],
+            example={
+                "full_name": "홍길동",
+                "login_id": "gildong123",
+                "phone_number": "01012345678",
+                "login_password": "1234",
+                "agreements": [
+                    {
+                        "termType": "SERVICE_TERMS",
+                        "agreed": True,
+                        "agreedAt": "2025-07-10"
+                    },
+                    {
+                        "termType": "PRIVACY_POLICY",
+                        "agreed": True,
+                        "agreedAt": "2025-07-10"
+                    }
+                ]
+            }
+        )
+    )
+    def post(self, request):
+        serializer = SignUpSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({"message": "회원가입 완료"}, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class LoginView(views.APIView):
+
+    @swagger_auto_schema(request_body=LoginSerializer)
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        if serializer.is_valid():
+            user = User.objects.get(login_id=serializer.validated_data['login_id'])
+            return Response({
+                "message": "로그인 성공",
+                "user_id": user.user_id,
+            }, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

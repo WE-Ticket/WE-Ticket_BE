@@ -35,6 +35,8 @@ class AvailablePerformanceSerializer(serializers.ModelSerializer):
 class PerformanceListItemSerializer(serializers.ModelSerializer):
     min_price = serializers.SerializerMethodField()
     performer_name = serializers.SerializerMethodField()
+    is_ticket_open = serializers.SerializerMethodField()
+    is_sold_out = serializers.SerializerMethodField()
     class Meta:
         model = Performance
         fields = [
@@ -49,6 +51,8 @@ class PerformanceListItemSerializer(serializers.ModelSerializer):
             'min_price',
             'is_hot',
             'tags',
+            'is_ticket_open',
+            'is_sold_out',
         ]
 
     def get_min_price(self, obj):
@@ -58,16 +62,23 @@ class PerformanceListItemSerializer(serializers.ModelSerializer):
     def get_performer_name(self, obj):
         return obj.performer.performer_name if obj.performer else None
 
+    def get_is_ticket_open(self, obj):
+        return obj.is_ticket_open
+
+    def get_is_sold_out(self, obj):
+        return obj.is_sold_out()
+
 class PerformanceDetailSerializer(serializers.ModelSerializer):
     min_price = serializers.SerializerMethodField()
     performer_name = serializers.SerializerMethodField()
+    is_ticket_open = serializers.SerializerMethodField()
+    is_sold_out = serializers.SerializerMethodField()
 
     class Meta:
         model = Performance
         fields = [
             'performance_id',
             'main_image',
-            'is_available',
             'is_hot',
             'title',
             'performer_name',
@@ -78,6 +89,8 @@ class PerformanceDetailSerializer(serializers.ModelSerializer):
             'genre',
             'tags',
             'detail_image',
+            'is_ticket_open',
+            'is_sold_out'
         ]
 
     def get_min_price(self, obj):
@@ -86,3 +99,13 @@ class PerformanceDetailSerializer(serializers.ModelSerializer):
     
     def get_performer_name(self, obj):
         return obj.performer.performer_name if obj.performer else None
+    
+    def get_is_ticket_open(self, obj):
+        now = timezone.now()
+        return obj.ticket_open_datetime <= now
+
+    def get_is_sold_out(self, obj):
+        return not Seat.objects.filter(
+            seat_pricing__performance=obj,
+            reservation_status='available'
+        ).exists()

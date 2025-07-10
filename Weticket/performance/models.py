@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 # 공연
 class Performance(models.Model):
@@ -45,6 +46,18 @@ class Performance(models.Model):
     is_hot = models.BooleanField(default=False)
     tags = models.JSONField(default=list, blank=True)
 
+    @property
+    def is_ticket_open(self):
+        return self.ticket_open_datetime <= timezone.now()
+
+    def is_sold_out(self):
+        # 좌석 중 하나라도 'available'이면 솔드아웃 아님
+        available_count = Seat.objects.filter(
+            seat_pricing__performance=self,
+            reservation_status='available'
+        ).count()
+        return available_count == 0
+
     class Meta:
         db_table = 'performances'
         indexes = [
@@ -73,7 +86,8 @@ class SeatPricing(models.Model):
 
     def __str__(self):
         return f'{self.performance.title} - {self.seat_grade}: {self.price}원'
-    
+
+
 # 공연별 좌석
 class Seat(models.Model):
     RESERVATION_STATUS = [
@@ -81,13 +95,27 @@ class Seat(models.Model):
         ('reserved', 'reserved'),
         ('sold', 'sold'),
     ]
+    SEAT_ZONE_CHOICES = [
+        ('1', '구역 1'),
+        ('2', '구역 2'),
+        ('3', '구역 3'),
+        ('4', '구역 4'),
+    ]
     seat_id = models.AutoField(primary_key=True, db_column='seat_id')
+    performance_session = models.ForeignKey(
+        'PerformanceSession',
+        on_delete=models.CASCADE,
+        null=True,  # 기존 데이터가 있으면 null 허용
+        blank=True,
+        db_column='performance_session_id',
+    )
     seat_pricing = models.ForeignKey(
         SeatPricing,
         on_delete=models.CASCADE,
         db_column='seat_pricing_id',
     )
     seat_number = models.CharField(max_length=30)
+    seat_zone = models.CharField(max_length=2, choices=SEAT_ZONE_CHOICES, null=True, blank=True) # 기존 데이터가 있으면 null 허용
     reservation_status = models.CharField(
         max_length=10,
         choices=RESERVATION_STATUS,
@@ -104,6 +132,7 @@ class Seat(models.Model):
     def __str__(self):
         return f'{self.seat_pricing.performance.title} - {self.seat_number}'
     
+
 # 공연 회차
 class PerformanceSession(models.Model):
     performance_session_id = models.AutoField(primary_key=True, db_column='performance_session_id')

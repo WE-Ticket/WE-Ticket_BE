@@ -16,7 +16,14 @@ schema_view = get_schema_view(
 app_name = 'ticket'
 
 urlpatterns = [
+    path('performances/<int:performance_id>/schedule/', PerformanceScheduleView.as_view(), name='performance-schedule'),
+    path('performance/<int:performance_id>/session/<int:performance_session_id>/seats/', PerformanceSeatDetailView.as_view(), name='performance-seat-detail'),
 
+    path(
+    'performance/<int:performance_id>/session/<int:performance_session_id>/zone/<str:seat_zone>/layout/',
+    SeatZoneLayoutView.as_view(),
+    name='seat-zone-layout'
+   ),
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
 
