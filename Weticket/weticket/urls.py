@@ -16,7 +16,18 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from django.urls import include
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    # 공연 관련 URL
+    path('api/performances/', include('performance.urls')),
+    # 사용자 관련 URL
+    path('api/users/', include('user.urls')),
+    # 티켓 관련 URL
+    path('api/tickets/', include('ticket.urls')),
+    # 양도 관련 URL
+    path('api/transfers/', include('transfer.urls')),
+    # 신고 관련 URL
+    path('api/reports/', include('report.urls')),
 ]
