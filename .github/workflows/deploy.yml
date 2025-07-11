@@ -3,12 +3,12 @@ name: Deploy to EC2
 on:
   push:
     branches:
-      # - main # main브랜치에 push되었을 때
-      - feat/aws-setting
+      # - main # main브랜치에 push했을 때
+      - develop
   pull_request:
     branches:
       # - main # main브랜치에 pr 날렸을 때
-      - feat/aws-setting
+      - develop
 
 jobs:
   build:
