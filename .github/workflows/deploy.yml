@@ -8,7 +8,7 @@ on:
   pull_request:
     branches:
       # - main # main브랜치에 pr 날렸을 때
-      - develop
+      - release
 
 jobs:
   build:
