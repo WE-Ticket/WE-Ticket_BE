@@ -16,6 +16,7 @@ schema_view = get_schema_view(
 app_name = 'transfer'
 
 urlpatterns = [
+    path('ticket-list/', TransferTicketList.as_view(), name='transfer-ticket-list'),
 
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
