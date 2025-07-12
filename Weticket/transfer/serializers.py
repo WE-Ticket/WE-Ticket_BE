@@ -37,7 +37,7 @@ class TransferTicketListItemSerializer(serializers.ModelSerializer):
     
     def get_performance_id(self, obj):
         performance = obj.nft_ticket.performance_session.performance
-        return performance
+        return performance.performance_id
         
     def get_performance_main_image(self, obj):
         performance = obj.nft_ticket.performance_session.performance
@@ -99,7 +99,7 @@ class TransferTicketDetailSerializer(serializers.ModelSerializer):
     
     def get_performance_id(self, obj):
         performance = obj.nft_ticket.performance_session.performance
-        return performance
+        return performance.performance_id
         
     def get_performance_main_image(self, obj):
         performance = obj.nft_ticket.performance_session.performance
@@ -138,7 +138,7 @@ class TransferTicketDetailSerializer(serializers.ModelSerializer):
         return seat.seat_pricing.price
 
     def get_transfer_buyer_fee(self, obj):
-        return obj.transfer_ticket_price * 0.1 # 양도 구매자 수수료 10%
+        return int(obj.transfer_ticket_price * 0.1) # 양도 구매자 수수료 10%
     
     def get_total_price(self, obj):
-        return obj.transfer_ticket_price * 1.1 # 양도 구매자 수수료 10%
+        return int(obj.transfer_ticket_price * 1.1) # 양도 구매자 수수료 10%
