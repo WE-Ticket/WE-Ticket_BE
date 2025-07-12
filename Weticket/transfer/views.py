@@ -35,3 +35,25 @@ class TransferTicketList(views.APIView):
         page = paginator.paginate_queryset(queryset, request)
         serializer = self.serializer_class(page, many=True)
         return paginator.get_paginated_response(serializer.data)
+    
+class TransferTicketDetailView(views.APIView):
+    """
+    양도 가능한 티켓 세부 정보 조회
+    """
+    def get(self, request, transfer_ticket_id, format=None):
+        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
+        
+        # 티켓이 양도 불가능한 상태면 403_FORBIDDEN 반환
+        if transfer_ticket.transfer_status != 'pending':
+            return Response(
+                {
+                    'error': 'Transfer not available',
+                    'transfer_status': transfer_ticket.transfer_status
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        serializer = TransferTicketDetailSerializer(transfer_ticket)
+        data = serializer.data
+        
+        return Response(data, status=status.HTTP_200_OK)

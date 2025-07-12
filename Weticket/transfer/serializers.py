@@ -19,7 +19,20 @@ class TransferTicketListItemSerializer(serializers.ModelSerializer):
     session_datetime = serializers.SerializerMethodField()
     venue_name = serializers.SerializerMethodField()
     seat_number = serializers.SerializerMethodField()
+    
+class TransferTicketDetailSerializer(serializers.ModelSerializer):
+    performance_id = serializers.SerializerMethodField()
+    performance_main_image = serializers.SerializerMethodField()
+    performance_title = serializers.SerializerMethodField()
+    performer_name = serializers.SerializerMethodField()
+    session_datetime = serializers.SerializerMethodField()
+    venue_name = serializers.SerializerMethodField()
+    venue_location = serializers.SerializerMethodField()
+    seat_number = serializers.SerializerMethodField()
+    seat_grade = serializers.SerializerMethodField()
     seat_price = serializers.SerializerMethodField()
+    transfer_buyer_fee = serializers.SerializerMethodField()
+    total_price = serializers.SerializerMethodField()
     
     class Meta:
         model = TransferTicket
@@ -28,11 +41,16 @@ class TransferTicketListItemSerializer(serializers.ModelSerializer):
             'performance_id',
             'performance_main_image', # 공연 포스터/썸네일
             'performance_title', # 공연 이름
-            'performer_name', # 공연자명
+            'performer_name', # 공연자 이름
             'session_datetime', # 공연 일시
-            'venue_name', # 장소
-            'seat_number', # 좌석 정보
-            'seat_price', # 가격
+            'venue_name', # 공연장 이름
+            'venue_location', # 공연장 위치
+            'seat_number', # 좌석 정보 (구역, 열, 번호)
+            'seat_grade', # 좌석 등급
+            'seat_price', # 원래 가격
+            'transfer_ticket_price', # 양도 가격
+            'transfer_buyer_fee', # 양도티켓 구매자 수수료
+            'total_price', # 최종 가격 (양도 가격 + 구매자 수수료)
             'created_datetime', # 양도 등록 일시
         ]
     
@@ -59,11 +77,25 @@ class TransferTicketListItemSerializer(serializers.ModelSerializer):
     def get_venue_name(self, obj):
         performance = obj.nft_ticket.performance_session.performance
         return performance.venue_name
+    
+    def get_venue_location(self, obj):
+        performance = obj.nft_ticket.performance_session.performance
+        return performance.venue_location
         
     def get_seat_number(self, obj):
         seat = obj.nft_ticket.seat
         return seat.seat_number
+
+    def get_seat_grade(self, obj):
+        seat = obj.nft_ticket.seat
+        return seat.seat_pricing.seat_grade
         
     def get_seat_price(self, obj):
         seat = obj.nft_ticket.seat
         return seat.seat_pricing.price
+
+    def get_transfer_buyer_fee(self, obj):
+        return obj.transfer_ticket_price * 0.1 # 양도 구매자 수수료 10%
+    
+    def get_total_price(self, obj):
+        return obj.transfer_ticket_price * 1.1 # 양도 구매자 수수료 10%

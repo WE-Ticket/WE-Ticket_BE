@@ -17,6 +17,7 @@ app_name = 'transfer'
 
 urlpatterns = [
     path('ticket-list/', TransferTicketList.as_view(), name='transfer-ticket-list'),
+    path('ticket-detail/<int:transfer_ticket_id>/', TransferTicketDetailView.as_view(), name='transfer-ticket-detail'),
 
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
