@@ -14,7 +14,7 @@ class TransferTicketListPagination(PageNumberPagination):
     
 class TransferTicketList(views.APIView):
     """
-    양도 가능한 티켓 전체 리스트 반환 (공연 필터 가능)
+    양도 가능한 공개 티켓 전체 리스트 반환 (공연 필터 가능)
     """
     pagination_class = TransferTicketListPagination
     serializer_class = TransferTicketListItemSerializer
@@ -23,6 +23,7 @@ class TransferTicketList(views.APIView):
         performance_id = request.query_params.get('performance_id', None)
         
         queryset = TransferTicket.objects.filter(
+            is_public_transfer=True,
             transfer_status='pending'
         ).annotate(
             performance_id=F('nft_ticket__performance_session__performance')
@@ -38,17 +39,18 @@ class TransferTicketList(views.APIView):
     
 class TransferTicketDetailView(views.APIView):
     """
-    양도 가능한 티켓 세부 정보 조회
+    양도 가능한 공개 티켓 세부 정보 조회
     """
     def get(self, request, transfer_ticket_id, format=None):
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
         
-        # 티켓이 양도 불가능한 상태면 403_FORBIDDEN 반환
-        if transfer_ticket.transfer_status != 'pending':
+        # 양도 티켓이 있지만, 비공개 티켓이거나 양도 불가능하면 403_FORBIDDEN 반환
+        if transfer_ticket.is_public_transfer == False or transfer_ticket.transfer_status != 'pending':
             return Response(
                 {
                     'error': 'Transfer not available',
-                    'transfer_status': transfer_ticket.transfer_status
+                    'is_public_transfer': transfer_ticket.is_public_transfer,
+                    'transfer_status': transfer_ticket.transfer_status if transfer_ticket.is_public_transfer else ''
                 },
                 status=status.HTTP_403_FORBIDDEN
             )
