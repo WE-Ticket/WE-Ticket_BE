@@ -27,6 +27,7 @@ class TransferTicket(models.Model):
     nft_ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE)
     temp_unique_number = models.IntegerField(unique=True)
     is_public_transfer = models.BooleanField(default=False)
+    transfer_ticket_price = models.PositiveIntegerField()
     created_datetime = models.DateTimeField(auto_now_add=True)
     buyer_payment_info = models.JSONField(null=True, blank=True)
     refund_records = models.JSONField(null=True, blank=True)
