@@ -6,6 +6,7 @@ from .models import *
 from django.utils import timezone
 from django.db.models import Exists, OuterRef, F
 from rest_framework.pagination import PageNumberPagination
+from datetime import timedelta
 # Create your views here.
 class TransferTicketListPagination(PageNumberPagination):
     page_size = 10
@@ -57,5 +58,45 @@ class TransferTicketDetailView(views.APIView):
         
         serializer = TransferTicketDetailSerializer(transfer_ticket)
         data = serializer.data
+        
+        return Response(data, status=status.HTTP_200_OK)
+
+class PrivateTransferTicketDetailView(views.APIView):
+    """
+    양도 가능한 비공개 티켓 세부 정보 조회
+    """
+    def post(self, request, format=None):
+        temp_unique_code = request.data.get('temp_unique_code')
+        transfer_ticket_code = get_object_or_404(TransferTicketUniqueCode, temp_unique_code=temp_unique_code)
+        transfer_ticket = transfer_ticket_code.transfer_ticket
+        
+        created_datetime = transfer_ticket_code.created_datetime
+        expiry_time = created_datetime + timedelta(hours=24)
+        
+        # 양도 티켓이 있지만, 공개 티켓이거나 양도 불가능하면 403_FORBIDDEN 반환
+        if transfer_ticket.is_public_transfer == True or transfer_ticket.transfer_status != 'pending':
+            return Response(
+                {
+                    'error': 'Transfer not available',
+                    'is_public_transfer': transfer_ticket.is_public_transfer,
+                    'transfer_status': transfer_ticket.transfer_status if transfer_ticket.is_public_transfer else ''
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # 고유번호가 만료된 경우 410_GONE 반환
+        if timezone.now() > expiry_time:
+            return Response(
+                {
+                    'error': 'Unique code has expired', 
+                    'expiry_time': expiry_time
+                },
+                status=status.HTTP_410_GONE
+            )
+            
+        serializer = TransferTicketDetailSerializer(transfer_ticket)
+        data = serializer.data
+        data['created_datetime'] = created_datetime
+        data['expiry_time'] = expiry_time
         
         return Response(data, status=status.HTTP_200_OK)
