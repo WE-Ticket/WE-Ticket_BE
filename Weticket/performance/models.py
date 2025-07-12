@@ -31,8 +31,8 @@ class Performance(models.Model):
     venue_name = models.CharField(max_length=150)
     venue_location = models.CharField(max_length=300)
 
-    main_image = models.BinaryField(null=True, blank=True)
-    detail_image = models.BinaryField(null=True, blank=True)
+    main_image = models.TextField(null=True, blank=True)
+    detail_image = models.TextField(null=True, blank=True)
 
     performer = models.ForeignKey(
         'Performer',
@@ -101,6 +101,12 @@ class Seat(models.Model):
         ('3', '구역 3'),
         ('4', '구역 4'),
     ]
+    # A1 ~ F10까지 좌석 번호
+    SEAT_NUMBER_CHOICES = [
+        (f"{row}{col}", f"{row}{col}")
+        for row in "ABCDEF"
+        for col in range(1, 11)
+    ]
     seat_id = models.AutoField(primary_key=True, db_column='seat_id')
     performance_session = models.ForeignKey(
         'PerformanceSession',
@@ -114,8 +120,15 @@ class Seat(models.Model):
         on_delete=models.CASCADE,
         db_column='seat_pricing_id',
     )
-    seat_number = models.CharField(max_length=30)
-    seat_zone = models.CharField(max_length=2, choices=SEAT_ZONE_CHOICES, null=True, blank=True) # 기존 데이터가 있으면 null 허용
+    seat_zone = models.CharField(
+        max_length=10,
+        choices=SEAT_ZONE_CHOICES,
+        default='1'  # 기본값은 구역 1
+    )
+    seat_number = models.CharField(
+        max_length=3,
+        choices=SEAT_NUMBER_CHOICES
+    )
     reservation_status = models.CharField(
         max_length=10,
         choices=RESERVATION_STATUS,
@@ -124,13 +137,12 @@ class Seat(models.Model):
 
     class Meta:
         db_table = 'seats'
-        unique_together = (('seat_pricing', 'seat_number'),)
         indexes = [
             models.Index(fields=['seat_pricing'], name='idx_seat_seat_pricing'),
         ]
 
     def __str__(self):
-        return f'{self.seat_pricing.performance.title} - {self.seat_number}'
+        return f'{self.seat_id} - {self.seat_pricing.performance.title} - {self.seat_number}'
     
 
 # 공연 회차
@@ -158,7 +170,7 @@ class PerformanceSession(models.Model):
 class Performer(models.Model):
     performer_id = models.AutoField(primary_key=True, db_column='performer_id')
     performer_name = models.CharField(max_length=100)
-    profile_image = models.BinaryField(null=True, blank=True)
+    profile_image = models.TextField(null=True, blank=True)
 
     class Meta:
         db_table = 'performers'
