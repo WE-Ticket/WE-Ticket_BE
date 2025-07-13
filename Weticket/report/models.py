@@ -1,8 +1,5 @@
 from django.db import models
-from django.contrib.auth import get_user_model
 from performance.models import Performance
-
-User = get_user_model()
 
 class Report(models.Model):
     PROCESSING_STATUS_CHOICES = [
@@ -12,7 +9,7 @@ class Report(models.Model):
         ('rejected', 'rejected'),
     ]
 
-    reporter_user = models.ForeignKey(User, on_delete=models.CASCADE, db_column='reporter_user_id')
+    reporter_user = models.ForeignKey('user.User', on_delete=models.CASCADE, db_column='reporter_user_id')
     performance_session = models.ForeignKey(
         'performance.PerformanceSession',
         on_delete=models.CASCADE,
