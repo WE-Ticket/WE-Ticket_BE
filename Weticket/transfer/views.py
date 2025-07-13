@@ -9,6 +9,7 @@ from rest_framework.pagination import PageNumberPagination
 from datetime import timedelta
 import string
 import random
+from django.utils.dateparse import parse_date
 # Create your views here.
 def create_unique_code():
     """16자리 대문자 알파벳 고유번호 생성"""
@@ -168,31 +169,60 @@ class TransferTicketUniqueCodeRegeneratorView(views.APIView):
     """
     고유번호 재발급
     """
-       
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
-        # 양도 티켓 없으면 404_NOT_FOUND 반환
-        if not TransferTicket.objects.filter(transfer_ticket_id=transfer_ticket_id).exists():
-            return Response(
-                {'error': 'Invaild transfer ticket id', 'transfer_ticket_id': transfer_ticket_id},
-                status=status.HTTP_404_NOT_FOUND
-            )
-        
-        # 기존 고유번호 있으면 비활성화
-        old_unique_code_data = TransferTicketUniqueCode.objects.filter(
-                    transfer_ticket=transfer_ticket_id
-                    ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
-        if old_unique_code_data:
-            old_unique_code_data.is_replaced_by_new_code = True
-            old_unique_code_data.save()
-        
-        # 새 고유번호 발급
-        new_unique_code_data = TransferTicketUniqueCode.objects.create(
-            transfer_ticket_id = transfer_ticket_id,
-            temp_unique_code = generate_unique_code()
-        )
-        new_unique_code_data.save()
+        new_unique_code_data = generate_unique_code(transfer_ticket_id)
         
         serializer = TransferTicketUniqueCodeSerializer(new_unique_code_data)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
+        
+
+class MyRegisteredTransferTicketView(views.APIView):
+    """
+    양도 등록한 내 티켓 리스트 조회 (기간 필터)
+    """
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        start_date = request.data.get('start_date')
+        end_date = request.data.get('end_date')
+        
+        now = timezone.now()
+        transfer_tickets = TransferTicket.objects.filter(
+            nft_ticket__user = user_id
+        )
+        
+        # 기간 입력된 경우 추가 필터링
+        if start_date:
+            transfer_tickets = transfer_tickets.filter(nft_ticket__performance_session__session_datetime__gte=parse_date(start_date))
+        if end_date:
+            transfer_tickets = transfer_tickets.filter(nft_ticket__performance_session__session_datetime__lte=parse_date(end_date))
+        
+        serializer = MyRegisteredTransferTicketSerializer(transfer_tickets, many=True)
+        return Response(serializer.data)
+    
+class MyTransferableTicketView(views.APIView):
+    """
+    양도 가능한 내 티켓 리스트 조회 (기간 필터)
+    """
+    
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        start_date = request.data.get('start_date')
+        end_date = request.data.get('end_date')
+        
+        now = timezone.now()
+        tickets = Ticket.objects.filter(
+            user = user_id,
+            transferticket__isnull=True,
+            performance_session__session_datetime__gte = now
+        )
+        
+        # 기간 입력된 경우 추가 필터링
+        if start_date:
+            tickets = tickets.filter(performance_session__session_datetime__gte=parse_date(start_date))
+        if end_date:
+            tickets = tickets.filter(performance_session__session_datetime__lte=parse_date(end_date))
+        
+        serializer = MyTransferableTicketSerializer(tickets, many=True)
+        return Response(serializer.data)
