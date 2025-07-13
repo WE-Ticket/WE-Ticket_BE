@@ -1,14 +1,11 @@
 from django.db import models
-from django.contrib.auth import get_user_model
-# Create your models here.
-from user.models import User
 
+# Create your models here.
 class Ticket(models.Model):
     nft_ticket_id = models.CharField(max_length=100, primary_key=True)
-    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    user = models.ForeignKey('user.User', on_delete=models.SET_NULL, null=True, blank=True)
     transaction_hash = models.CharField(max_length=255, null=True, blank=True)
     nft_token_uri = models.URLField(null=True, blank=True)
-
     performance_session = models.ForeignKey(
         'performance.PerformanceSession',
         on_delete=models.CASCADE,
