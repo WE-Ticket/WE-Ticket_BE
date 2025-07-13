@@ -3,6 +3,7 @@ from rest_framework import views, status
 from rest_framework.response import Response
 from .serializers import *
 from .models import *
+from user.models import User
 from django.utils import timezone
 from django.db.models import Exists, OuterRef, F
 from rest_framework.pagination import PageNumberPagination
@@ -339,4 +340,29 @@ class TransferTicketTogglePublicView(views.APIView):
             old_unique_code_data.is_replaced_by_new_code = True
             old_unique_code_data.save()
         
+        return Response(data, status=status.HTTP_200_OK)
+
+class TransferTicketProcessView(views.APIView):
+    """
+    양도 이행
+    """
+    def post(self, request, format=None):
+        transfer_ticket_id = request.data.get('transfer_ticket_id')
+        buyer_user_id = request.data.get('buyer_user_id')
+        
+        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
+        nft_ticket = transfer_ticket.nft_ticket
+        
+        # TODO: 양도 이행
+
+        # DB 업데이트
+        nft_ticket.user = get_object_or_404(User, user_id = buyer_user_id)
+        nft_ticket.save()
+        
+        transfer_ticket.transfer_status = 'completed'
+        transfer_ticket.finished_datetime = timezone.now()
+        transfer_ticket.save()
+        
+        serializer = TransferTicketProcessSerializer(transfer_ticket)
+        data = serializer.data
         return Response(data, status=status.HTTP_200_OK)

@@ -325,3 +325,15 @@ class TransferTicketRegisterSerializer(serializers.ModelSerializer):
             "is_public_transfer",
             "transfer_ticket_price",
         ]
+
+class TransferTicketProcessSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TransferTicket
+        fields = [
+            'transfer_ticket_id',
+            'transfer_ticket_price',
+            'buyer_payment_info',
+            'finished_datetime',
+            'transfer_status',
+            'transaction_hash'
+        ]
