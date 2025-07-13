@@ -7,7 +7,17 @@ from django.utils import timezone
 from django.db.models import Exists, OuterRef, F
 from rest_framework.pagination import PageNumberPagination
 from datetime import timedelta
+import string
+import random
 # Create your views here.
+def generate_unique_code():
+    """16자리 대문자 알파벳 고유번호 생성"""
+    while True:
+        unique_code = ''.join(random.choices(string.ascii_uppercase, k=16))
+        # 중복 확인
+        if not TransferTicketUniqueCode.objects.filter(temp_unique_code=unique_code).exists():
+            return unique_code
+
 class TransferTicketListPagination(PageNumberPagination):
     page_size = 10
     page_size_query_param = 'page_size'
@@ -71,7 +81,7 @@ class PrivateTransferTicketDetailView(views.APIView):
         transfer_ticket = unique_code_data.transfer_ticket
         
         created_datetime = unique_code_data.created_datetime
-        expiry_time = created_datetime + timedelta(hours=24)
+        expiry_datetime = created_datetime + timedelta(hours=24)
         
         # 양도 티켓이 있지만, 공개 티켓이거나 양도 불가능하면 403_FORBIDDEN 반환
         if transfer_ticket.is_public_transfer or transfer_ticket.transfer_status != 'pending':
@@ -85,11 +95,11 @@ class PrivateTransferTicketDetailView(views.APIView):
             )
         
         # 고유번호가 만료되거나, 재발급으로 대체된 기존 번호인 경우 410_GONE 반환
-        if timezone.now() > expiry_time or unique_code_data.is_replaced_by_new_code:
+        if timezone.now() > expiry_datetime or unique_code_data.is_replaced_by_new_code:
             return Response(
                 {
-                    'error': 'Unique code has expired ' + ('(timeover)' if timezone.now() > expiry_time else '(replaced by new code)'),
-                    'expiry_time': expiry_time,
+                    'error': 'Unique code has expired ' + ('(timeover)' if timezone.now() > expiry_datetime else '(replaced by new code)'),
+                    'expiry_datetime': expiry_datetime,
                     'replaced_by_new_code': unique_code_data.is_replaced_by_new_code
                 },
                 status=status.HTTP_410_GONE
@@ -98,6 +108,73 @@ class PrivateTransferTicketDetailView(views.APIView):
         serializer = TransferTicketDetailSerializer(transfer_ticket)
         data = serializer.data
         data['created_datetime'] = created_datetime
-        data['expiry_time'] = expiry_time
+        data['expiry_datetime'] = expiry_datetime
         
+        return Response(data, status=status.HTTP_200_OK)
+    
+class TransferTicketUniqueCodeLookupView(views.APIView):
+    """
+    비공개 티켓 고유번호 조회
+    """
+    def post(self, request, format=None):
+        transfer_ticket_id = request.data.get('transfer_ticket_id')
+        unique_code_data = TransferTicketUniqueCode.objects.filter(
+            transfer_ticket=transfer_ticket_id
+            ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
+        
+        # 고유번호 미발급 시 404_NOT_FOUND 반환
+        if not unique_code_data:
+            return Response(
+                {'error': 'No unique code found for this transfer ticket', 'transfer_ticket_id': transfer_ticket_id},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        serializer = TransferTicketUniqueCodeSerializer(unique_code_data)
+        data = serializer.data
+                
+        # 고유번호가 만료되거나, 재발급으로 대체된 기존 번호인 경우 410_GONE 반환
+        expiry_datetime = data['expiry_datetime']
+        if timezone.now() > expiry_datetime or unique_code_data.is_replaced_by_new_code:
+            return Response(
+                {
+                    'error': 'Unique code has expired ' + ('(timeover)' if timezone.now() > expiry_datetime else '(replaced by new code)'),
+                    'expiry_datetime': expiry_datetime,
+                    'replaced_by_new_code': unique_code_data.is_replaced_by_new_code
+                },
+                status=status.HTTP_410_GONE
+            )
+            
+        return Response(data, status=status.HTTP_200_OK)
+    
+class TransferTicketUniqueCodeRegeneratorView(views.APIView):
+    """
+    비공개 티켓 고유번호 재발급
+    """
+       
+    def post(self, request, format=None):
+        transfer_ticket_id = request.data.get('transfer_ticket_id')
+        # 양도 티켓 없으면 404_NOT_FOUND 반환
+        if not TransferTicket.objects.filter(transfer_ticket_id=transfer_ticket_id).exists():
+            return Response(
+                {'error': 'Invaild transfer ticket id', 'transfer_ticket_id': transfer_ticket_id},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        # 기존 고유번호 있으면 비활성화
+        old_unique_code_data = TransferTicketUniqueCode.objects.filter(
+                    transfer_ticket=transfer_ticket_id
+                    ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
+        if old_unique_code_data:
+            old_unique_code_data.is_replaced_by_new_code = True
+            old_unique_code_data.save()
+        
+        # 새 고유번호 발급
+        new_unique_code_data = TransferTicketUniqueCode.objects.create(
+            transfer_ticket_id = transfer_ticket_id,
+            temp_unique_code = generate_unique_code()
+        )
+        new_unique_code_data.save()
+        
+        serializer = TransferTicketUniqueCodeSerializer(new_unique_code_data)
+        data = serializer.data
         return Response(data, status=status.HTTP_200_OK)

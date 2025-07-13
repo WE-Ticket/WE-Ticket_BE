@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import TransferTracking, TransferTicket
+from .models import TransferTracking, TransferTicket, TransferTicketUniqueCode
+from datetime import timedelta
 
 class TransferTrackingSerializer(serializers.ModelSerializer):
     class Meta:
@@ -142,3 +143,18 @@ class TransferTicketDetailSerializer(serializers.ModelSerializer):
     
     def get_total_price(self, obj):
         return int(obj.transfer_ticket_price * 1.1) # 양도 구매자 수수료 10%
+    
+class TransferTicketUniqueCodeSerializer(serializers.ModelSerializer):
+    expiry_datetime = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = TransferTicketUniqueCode
+        fields = [
+            'transfer_ticket',
+            'temp_unique_code',
+            'created_datetime',
+            'expiry_datetime',
+        ]
+        
+    def get_expiry_datetime(self, obj):
+        return obj.created_datetime + timedelta(hours=24)
