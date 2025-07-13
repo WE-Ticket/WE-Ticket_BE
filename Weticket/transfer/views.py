@@ -261,7 +261,6 @@ class TransferTicketRegisterView(views.APIView):
         data = serializer.data
         
         # 비공개 거래면 고유번호 발급
-        # if is_public_transfer == 'False': # TODO: bool으로 비교하고 싶었는데.... 'False'를 bool로 그냥 형변환하면 (비어있지 않은 문자열)이기 때문에 True가 됨
         if not data["is_public_transfer"]:
             new_unique_code_data = generate_unique_code(data["transfer_ticket_id"])
             data["unique_code"] = new_unique_code_data.temp_unique_code
@@ -300,3 +299,44 @@ class TransferTicketCancelView(views.APIView):
             },
             status=status.HTTP_200_OK
         )
+    
+class TransferTicketTogglePublicView(views.APIView):
+    """
+    양도 방식 변경 요청
+    """
+    def post(self, request, format=None):
+        transfer_ticket_id = request.data.get('transfer_ticket_id')
+        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
+        
+        # 양도 진행중/완료/취소 상태면 403_FORBIDDEN 반환
+        if transfer_ticket.transfer_status != 'pending':
+            return Response(
+                {
+                    'error': 'Transfer method (public/private) cannot be changed',
+                    'transfer_status': transfer_ticket.transfer_status
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # 양도 방식 변경
+        transfer_ticket.is_public_transfer = not transfer_ticket.is_public_transfer
+        transfer_ticket.save()
+        
+        serializer = TransferTicketRegisterSerializer(transfer_ticket)
+        data = serializer.data
+        
+        # 공개 -> 비공개면 고유번호 발급
+        if not data["is_public_transfer"]:
+            new_unique_code_data = generate_unique_code(data["transfer_ticket_id"])
+            data["unique_code"] = new_unique_code_data.temp_unique_code
+            data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
+        
+        # 비공개 -> 공개면 고유번호 비활성화
+        old_unique_code_data = TransferTicketUniqueCode.objects.filter(
+            transfer_ticket=transfer_ticket_id
+        ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
+        if old_unique_code_data:
+            old_unique_code_data.is_replaced_by_new_code = True
+            old_unique_code_data.save()
+        
+        return Response(data, status=status.HTTP_200_OK)
