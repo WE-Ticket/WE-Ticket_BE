@@ -315,3 +315,25 @@ class MyTransferableTicketSerializer(serializers.ModelSerializer):
     def get_is_registerable(self, obj):
         session_datetime = obj.performance_session.session_datetime
         return (session_datetime - timedelta(days=7) > timezone.now()) # 공연 7일 전까지만 등록 가능
+    
+class TransferTicketRegisterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TransferTicket
+        fields = [
+            "transfer_ticket_id",
+            "transfer_status",
+            "is_public_transfer",
+            "transfer_ticket_price",
+        ]
+
+class TransferTicketProcessSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TransferTicket
+        fields = [
+            'transfer_ticket_id',
+            'transfer_ticket_price',
+            'buyer_payment_info',
+            'finished_datetime',
+            'transfer_status',
+            'transaction_hash'
+        ]
