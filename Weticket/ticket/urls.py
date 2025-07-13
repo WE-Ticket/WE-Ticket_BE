@@ -25,6 +25,8 @@ urlpatterns = [
     name='seat-zone-layout'
    ),
    path('create/', TicketCreateView.as_view(), name='ticket-create'),
+   path('my-ticket-detail/', TicketDetailView.as_view(), name='my-ticket-detail'),
+   
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
 

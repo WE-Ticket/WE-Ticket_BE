@@ -163,3 +163,15 @@ class TicketCreateView(views.APIView):
                 "nft_status": "pending"
             }, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class TicketDetailView(views.APIView):
+    """
+    티켓 상세 정보 조회
+    """
+    def post(self, request, format=None):
+        nft_ticket_id = request.data.get('nft_ticket_id')
+        
+        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        serializer = TicketDetailSerializer(nft_ticket)
+        data = serializer.data
+        return Response(data, status=status.HTTP_200_OK)

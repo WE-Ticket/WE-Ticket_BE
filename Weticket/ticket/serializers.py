@@ -105,3 +105,78 @@ class TicketSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
         fields = '__all__'
+
+class TicketDetailSerializer(serializers.ModelSerializer):
+    performance_id = serializers.SerializerMethodField()
+    performance_main_image = serializers.SerializerMethodField()
+    performance_title = serializers.SerializerMethodField()
+    performer_name = serializers.SerializerMethodField()
+    session_datetime = serializers.SerializerMethodField()
+    venue_name = serializers.SerializerMethodField()
+    venue_location = serializers.SerializerMethodField()
+    seat_number = serializers.SerializerMethodField()
+    seat_grade = serializers.SerializerMethodField()
+    seat_price = serializers.SerializerMethodField()
+    
+    transfer_history = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = Ticket
+        fields = [
+            'nft_ticket_id', #XXX: 티켓 고유번호가 이게 맞아? (nft token id)
+            'performance_id',
+            'performance_main_image', # 공연 포스터/썸네일
+            'performance_title', # 공연 이름
+            'performer_name', # 공연자 이름
+            'session_datetime', # 공연 일시
+            'venue_name', # 공연장 이름
+            'venue_location', # 공연장 위치
+            'seat_number', # 좌석 정보 (구역, 열, 번호)
+            'seat_grade', # 좌석 등급
+            'seat_price', # 원래 가격
+            'created_at', # 티켓 발행 일시 #XXX: 양도 이행 구현 후 created_at 필드가 발행일시 의미하는 게 맞는지 점검
+            'transfer_history', # 소유권 이력 #TODO: 블록체인에 기록된 거 불러오기
+        ]
+    
+    def get_performance_id(self, obj):
+        performance = obj.performance_session.performance
+        return performance.performance_id
+        
+    def get_performance_main_image(self, obj):
+        performance = obj.performance_session.performance
+        return performance.main_image if performance.main_image else None
+    
+    def get_performance_title(self, obj):
+        performance = obj.performance_session.performance
+        return performance.title
+
+    def get_performer_name(self, obj):
+        performance = obj.performance_session.performance
+        return performance.performer.performer_name if performance.performer else None
+
+    def get_session_datetime(self, obj):
+        session = obj.performance_session
+        return session.session_datetime
+        
+    def get_venue_name(self, obj):
+        performance = obj.performance_session.performance
+        return performance.venue_name
+    
+    def get_venue_location(self, obj):
+        performance = obj.performance_session.performance
+        return performance.venue_location
+        
+    def get_seat_number(self, obj):
+        seat = obj.seat
+        return seat.seat_number
+
+    def get_seat_grade(self, obj):
+        seat = obj.seat
+        return seat.seat_pricing.seat_grade
+        
+    def get_seat_price(self, obj):
+        seat = obj.seat
+        return seat.seat_pricing.price
+
+    def get_transfer_history(self, obj):
+        return [] #TODO: 블록체인에 기록된 소유권 이력 불러오기
