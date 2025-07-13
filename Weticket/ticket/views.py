@@ -103,24 +103,19 @@ class SeatZoneLayoutView(views.APIView):
                 cols.add(col)
                 seat_numbers_set.add(seat.seat_number)
 
-        # 행과 열 정렬 (행은 알파벳 순, 열은 숫자 순)
         sorted_rows = sorted(rows)
         sorted_cols = sorted(cols)
 
-        # 구역 가격 조회 (동일 구역 seat_grade 가진 SeatPricing)
         seat_pricing = SeatPricing.objects.filter(performance=session.performance, seat_grade=seats.first().seat_pricing.seat_grade).first()
         price = seat_pricing.price if seat_pricing else None
 
-        # 좌석 상태 정보 준비 (예약 여부 체크)
         reserved_seat_ids = set(Ticket.objects.filter(performance_session=session, seat__in=seats).values_list('seat_id', flat=True))
 
-        # 행렬 좌석 리스트 구성 (예: A1~F10 모두 포함)
         seat_layout = []
         for row in sorted_rows:
             row_list = []
             for col in sorted_cols:
                 seat_name = f"{row}{col}"
-                # 좌석이 실제 존재하는지 체크
                 if seat_name in seat_numbers_set:
                     seat_obj = seats.get(seat_number=seat_name)
                     is_reserved = seat_obj.seat_id in reserved_seat_ids
@@ -130,7 +125,6 @@ class SeatZoneLayoutView(views.APIView):
                         "reservation_status": seat_status
                     })
                 else:
-                    # 빈 자리 (좌석 없음)
                     row_list.append({
                         "seat_number": seat_name,
                         "reservation_status": "not_exist"
@@ -151,3 +145,21 @@ class SeatZoneLayoutView(views.APIView):
         }
 
         return Response(data, status=status.HTTP_200_OK)
+
+class TicketCreateView(views.APIView):
+    """
+    티켓 발행 요청 API
+    """
+    @swagger_auto_schema(
+        request_body=TicketCreateSerializer,
+        responses={201: openapi.Response('티켓 발행 성공')}
+    )
+    def post(self, request):
+        serializer = TicketCreateSerializer(data=request.data)
+        if serializer.is_valid():
+            ticket = serializer.save()
+            return Response({
+                "nft_ticket_id": ticket.nft_ticket_id,
+                "nft_status": "pending"
+            }, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
