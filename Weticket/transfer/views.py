@@ -46,12 +46,12 @@ class TransferTicketDetailView(views.APIView):
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
         
         # 양도 티켓이 있지만, 비공개 티켓이거나 양도 불가능하면 403_FORBIDDEN 반환
-        if transfer_ticket.is_public_transfer == False or transfer_ticket.transfer_status != 'pending':
+        if not transfer_ticket.is_public_transfer or transfer_ticket.transfer_status != 'pending':
             return Response(
                 {
-                    'error': 'Transfer not available',
+                    'error': 'Transfer not available ' + ('(private)' if not transfer_ticket.is_public_transfer else '(status is not pending)'),
                     'is_public_transfer': transfer_ticket.is_public_transfer,
-                    'transfer_status': transfer_ticket.transfer_status if transfer_ticket.is_public_transfer else ''
+                    'transfer_status': transfer_ticket.transfer_status if transfer_ticket.is_public_transfer else '' # 혹시 몰라서 비공개 티켓은 status 노출 안 되게
                 },
                 status=status.HTTP_403_FORBIDDEN
             )
@@ -67,29 +67,30 @@ class PrivateTransferTicketDetailView(views.APIView):
     """
     def post(self, request, format=None):
         temp_unique_code = request.data.get('temp_unique_code')
-        transfer_ticket_code = get_object_or_404(TransferTicketUniqueCode, temp_unique_code=temp_unique_code)
-        transfer_ticket = transfer_ticket_code.transfer_ticket
+        unique_code_data = get_object_or_404(TransferTicketUniqueCode, temp_unique_code=temp_unique_code)
+        transfer_ticket = unique_code_data.transfer_ticket
         
-        created_datetime = transfer_ticket_code.created_datetime
+        created_datetime = unique_code_data.created_datetime
         expiry_time = created_datetime + timedelta(hours=24)
         
         # 양도 티켓이 있지만, 공개 티켓이거나 양도 불가능하면 403_FORBIDDEN 반환
-        if transfer_ticket.is_public_transfer == True or transfer_ticket.transfer_status != 'pending':
+        if transfer_ticket.is_public_transfer or transfer_ticket.transfer_status != 'pending':
             return Response(
                 {
-                    'error': 'Transfer not available',
+                    'error': 'Transfer not available ' + ('(public)' if transfer_ticket.is_public_transfer else '(status is not pending)'),
                     'is_public_transfer': transfer_ticket.is_public_transfer,
-                    'transfer_status': transfer_ticket.transfer_status if transfer_ticket.is_public_transfer else ''
+                    'transfer_status': transfer_ticket.transfer_status
                 },
                 status=status.HTTP_403_FORBIDDEN
             )
         
-        # 고유번호가 만료된 경우 410_GONE 반환
-        if timezone.now() > expiry_time:
+        # 고유번호가 만료되거나, 재발급으로 대체된 기존 번호인 경우 410_GONE 반환
+        if timezone.now() > expiry_time or unique_code_data.is_replaced_by_new_code:
             return Response(
                 {
-                    'error': 'Unique code has expired', 
-                    'expiry_time': expiry_time
+                    'error': 'Unique code has expired ' + ('(timeover)' if timezone.now() > expiry_time else '(replaced by new code)'),
+                    'expiry_time': expiry_time,
+                    'replaced_by_new_code': unique_code_data.is_replaced_by_new_code
                 },
                 status=status.HTTP_410_GONE
             )
