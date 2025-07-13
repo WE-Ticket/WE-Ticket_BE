@@ -3,7 +3,6 @@ from rest_framework import views, status
 from rest_framework.response import Response
 from .serializers import *
 from .models import *
-from user.models import User
 from django.utils import timezone
 from django.db.models import Exists, OuterRef, F
 from rest_framework.pagination import PageNumberPagination
@@ -20,7 +19,7 @@ def create_unique_code():
         if not TransferTicketUniqueCode.objects.filter(temp_unique_code=unique_code).exists():
             return unique_code
 
-def generate_unique_code(transfer_ticket_id):
+def generate_unique_code(transfer_ticket_id:int):
     """주어진 양도 티켓의 고유번호 발급"""
     # 기존 고유번호 있으면 비활성화
     old_unique_code_data = TransferTicketUniqueCode.objects.filter(
@@ -227,142 +226,3 @@ class MyTransferableTicketView(views.APIView):
         
         serializer = MyTransferableTicketSerializer(tickets, many=True)
         return Response(serializer.data)
-
-class TransferTicketRegisterView(views.APIView):
-    """
-    양도 등록 요청
-    """
-    def post(self, request, format=None):
-        nft_ticket_id = request.data.get('nft_ticket_id')
-        is_public_transfer = request.data.get('is_public_transfer')
-        transfer_ticket_price = request.data.get('transfer_ticket_price')
-        
-        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
-        if not transfer_ticket_price: # 양도 가격 입력X면 정가로 세팅
-            transfer_ticket_price = nft_ticket.seat.seat_pricing.price
-        
-        # TODO: 추가VC인증
-        
-        # XXX: 양도 등록된 적이 있으면 (취소했다 재등록) --> 추후 고려
-        # if TransferTicket.objects.filter(nft_ticket = nft_ticket_id).exists():
-        #     existing_transfer_ticket = TransferTicket.objects.get(nft_ticket = nft_ticket_id)
-        #     if existing_transfer_ticket.transfer_status == 'cancelled':
-        #         existing_transfer_ticket.is_public_transfer = is_public_transfer
-        #         existing_transfer_ticket.transfer_ticket_price == transfer_ticket_price
-        #         existing_transfer_ticket.transfer_status = 'pending'
-        
-        transfer_ticket = TransferTicket.objects.create(
-            nft_ticket = nft_ticket,
-            is_public_transfer = is_public_transfer,
-            transfer_ticket_price = transfer_ticket_price
-        )
-        transfer_ticket.save()
-        
-        serializer = TransferTicketRegisterSerializer(transfer_ticket)
-        data = serializer.data
-        
-        # 비공개 거래면 고유번호 발급
-        if not data["is_public_transfer"]:
-            new_unique_code_data = generate_unique_code(data["transfer_ticket_id"])
-            data["unique_code"] = new_unique_code_data.temp_unique_code
-            data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
-        
-        return Response(data, status=status.HTTP_201_CREATED)
-
-
-class TransferTicketCancelView(views.APIView):
-    """
-    양도 취소 요청
-    """
-    def post(self, request, format=None):
-        transfer_ticket_id = request.data.get('transfer_ticket_id')
-        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
-        
-        # 양도 진행중/완료/취소 상태면 403_FORBIDDEN 반환
-        if transfer_ticket.transfer_status != 'pending':
-            return Response(
-                {
-                    'error': 'Transfer cannot be cancelled',
-                    'transfer_status': transfer_ticket.transfer_status
-                },
-                status=status.HTTP_403_FORBIDDEN
-            )
-        
-        # 양도 취소 후 200_OK 반환
-        transfer_ticket.transfer_status = 'cancelled'
-        transfer_ticket.save()
-        
-        return Response(
-            {
-                'detail':'Transfer successfully cancelled',
-                'transfer_ticket_id': transfer_ticket.transfer_ticket_id,
-                'transfer_status': transfer_ticket.transfer_status
-            },
-            status=status.HTTP_200_OK
-        )
-    
-class TransferTicketTogglePublicView(views.APIView):
-    """
-    양도 방식 변경 요청
-    """
-    def post(self, request, format=None):
-        transfer_ticket_id = request.data.get('transfer_ticket_id')
-        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
-        
-        # 양도 진행중/완료/취소 상태면 403_FORBIDDEN 반환
-        if transfer_ticket.transfer_status != 'pending':
-            return Response(
-                {
-                    'error': 'Transfer method (public/private) cannot be changed',
-                    'transfer_status': transfer_ticket.transfer_status
-                },
-                status=status.HTTP_403_FORBIDDEN
-            )
-        
-        # 양도 방식 변경
-        transfer_ticket.is_public_transfer = not transfer_ticket.is_public_transfer
-        transfer_ticket.save()
-        
-        serializer = TransferTicketRegisterSerializer(transfer_ticket)
-        data = serializer.data
-        
-        # 공개 -> 비공개면 고유번호 발급
-        if not data["is_public_transfer"]:
-            new_unique_code_data = generate_unique_code(data["transfer_ticket_id"])
-            data["unique_code"] = new_unique_code_data.temp_unique_code
-            data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
-        
-        # 비공개 -> 공개면 고유번호 비활성화
-        old_unique_code_data = TransferTicketUniqueCode.objects.filter(
-            transfer_ticket=transfer_ticket_id
-        ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
-        if old_unique_code_data:
-            old_unique_code_data.is_replaced_by_new_code = True
-            old_unique_code_data.save()
-        
-        return Response(data, status=status.HTTP_200_OK)
-
-class TransferTicketProcessView(views.APIView):
-    """
-    양도 이행
-    """
-    def post(self, request, format=None):
-        transfer_ticket_id = request.data.get('transfer_ticket_id')
-        buyer_user_id = request.data.get('buyer_user_id')
-        
-        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
-        nft_ticket = transfer_ticket.nft_ticket
-        
-        # TODO: 양도 이행
-
-        # DB 업데이트
-        nft_ticket.user = get_object_or_404(User, user_id = buyer_user_id)
-        nft_ticket.save()
-        
-        transfer_ticket.transfer_status = 'completed'
-        transfer_ticket.finished_datetime = timezone.now()
-        transfer_ticket.save()
-        
-        serializer = TransferTicketProcessSerializer(transfer_ticket)
-        data = serializer.data
-        return Response(data, status=status.HTTP_200_OK)
