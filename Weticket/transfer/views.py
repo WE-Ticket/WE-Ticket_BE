@@ -10,13 +10,31 @@ from datetime import timedelta
 import string
 import random
 # Create your views here.
-def generate_unique_code():
+def create_unique_code():
     """16자리 대문자 알파벳 고유번호 생성"""
     while True:
         unique_code = ''.join(random.choices(string.ascii_uppercase, k=16))
         # 중복 확인
         if not TransferTicketUniqueCode.objects.filter(temp_unique_code=unique_code).exists():
             return unique_code
+
+def generate_unique_code(transfer_ticket_id:int):
+    """주어진 양도 티켓의 고유번호 발급"""
+    # 기존 고유번호 있으면 비활성화
+    old_unique_code_data = TransferTicketUniqueCode.objects.filter(
+                transfer_ticket=transfer_ticket_id
+                ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
+    if old_unique_code_data:
+        old_unique_code_data.is_replaced_by_new_code = True
+        old_unique_code_data.save()
+    
+    # 새 고유번호 발급
+    new_unique_code_data = TransferTicketUniqueCode.objects.create(
+        transfer_ticket_id = int(transfer_ticket_id), # 이미 int지만 API output에서도 string 말고 int로 인식되도록 형변환
+        temp_unique_code = create_unique_code()
+    )
+    new_unique_code_data.save()
+    return new_unique_code_data
 
 class TransferTicketListPagination(PageNumberPagination):
     page_size = 10
@@ -25,7 +43,7 @@ class TransferTicketListPagination(PageNumberPagination):
     
 class TransferTicketList(views.APIView):
     """
-    양도 가능한 공개 티켓 전체 리스트 반환 (공연 필터 가능)
+    양도 가능한 공개 티켓 전체 리스트 (공연 필터 가능)
     """
     pagination_class = TransferTicketListPagination
     serializer_class = TransferTicketListItemSerializer
@@ -50,7 +68,7 @@ class TransferTicketList(views.APIView):
     
 class TransferTicketDetailView(views.APIView):
     """
-    양도 가능한 공개 티켓 세부 정보 조회
+    공개 티켓 세부 정보 조회
     """
     def get(self, request, transfer_ticket_id, format=None):
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
@@ -73,7 +91,7 @@ class TransferTicketDetailView(views.APIView):
 
 class PrivateTransferTicketDetailView(views.APIView):
     """
-    양도 가능한 비공개 티켓 세부 정보 조회
+    고유번호로 비공개 티켓 세부 정보 조회
     """
     def post(self, request, format=None):
         temp_unique_code = request.data.get('temp_unique_code')
@@ -114,7 +132,7 @@ class PrivateTransferTicketDetailView(views.APIView):
     
 class TransferTicketUniqueCodeLookupView(views.APIView):
     """
-    비공개 티켓 고유번호 조회
+    고유번호 조회
     """
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
@@ -122,7 +140,7 @@ class TransferTicketUniqueCodeLookupView(views.APIView):
             transfer_ticket=transfer_ticket_id
             ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
         
-        # 고유번호 미발급 시 404_NOT_FOUND 반환
+        # 고유번호 데이터 없으면 404_NOT_FOUND 반환
         if not unique_code_data:
             return Response(
                 {'error': 'No unique code found for this transfer ticket', 'transfer_ticket_id': transfer_ticket_id},
@@ -132,9 +150,9 @@ class TransferTicketUniqueCodeLookupView(views.APIView):
         serializer = TransferTicketUniqueCodeSerializer(unique_code_data)
         data = serializer.data
                 
-        # 고유번호가 만료되거나, 재발급으로 대체된 기존 번호인 경우 410_GONE 반환
+        # 고유번호가 있지만, 사용 불가능한 경우 410_GONE 반환
         expiry_datetime = data['expiry_datetime']
-        if timezone.now() > expiry_datetime or unique_code_data.is_replaced_by_new_code:
+        if timezone.now() > expiry_datetime or unique_code_data.is_replaced_by_new_code: # 만료됐거나, 재발급 과정 오류
             return Response(
                 {
                     'error': 'Unique code has expired ' + ('(timeover)' if timezone.now() > expiry_datetime else '(replaced by new code)'),
@@ -148,7 +166,7 @@ class TransferTicketUniqueCodeLookupView(views.APIView):
     
 class TransferTicketUniqueCodeRegeneratorView(views.APIView):
     """
-    비공개 티켓 고유번호 재발급
+    고유번호 재발급
     """
        
     def post(self, request, format=None):
