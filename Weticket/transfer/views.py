@@ -268,3 +268,35 @@ class TransferTicketRegisterView(views.APIView):
             data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
         
         return Response(data, status=status.HTTP_201_CREATED)
+
+
+class TransferTicketCancelView(views.APIView):
+    """
+    양도 취소 요청
+    """
+    def post(self, request, format=None):
+        transfer_ticket_id = request.data.get('transfer_ticket_id')
+        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
+        
+        # 양도 진행중/완료/취소 상태면 403_FORBIDDEN 반환
+        if transfer_ticket.transfer_status != 'pending':
+            return Response(
+                {
+                    'error': 'Transfer cannot be cancelled',
+                    'transfer_status': transfer_ticket.transfer_status
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # 양도 취소 후 200_OK 반환
+        transfer_ticket.transfer_status = 'cancelled'
+        transfer_ticket.save()
+        
+        return Response(
+            {
+                'detail':'Transfer successfully cancelled',
+                'transfer_ticket_id': transfer_ticket.transfer_ticket_id,
+                'transfer_status': transfer_ticket.transfer_status
+            },
+            status=status.HTTP_200_OK
+        )
