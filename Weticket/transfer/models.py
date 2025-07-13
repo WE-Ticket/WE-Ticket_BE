@@ -41,7 +41,7 @@ class TransferTicket(models.Model):
         ]
 
     def __str__(self):
-        return f'TransferTicket {self.nft_ticket} ({self.is_public_transfer}, {self.transfer_status})'
+        return f'TransferTicket {self.nft_ticket} ({"public" if self.is_public_transfer else "private"}, {self.transfer_status})'
 
 class TransferTicketUniqueCode(models.Model):
     unique_code_id = models.AutoField(primary_key=True, db_column='unique_code_id')
@@ -62,8 +62,8 @@ class TransferTicketUniqueCode(models.Model):
     class Meta:
         db_table = 'transfer_tickets_unique_code'
         indexes = [
-            models.Index(fields=['transfer_ticket_id'], name='idx_transfer_ticket'),
+            models.Index(fields=['transfer_ticket'], name='idx_transfer_ticket'),
         ]
         
     def __str__(self):
-        return f'Unique code {self.temp_unique_code} for TransferTicket {self.transfer_ticket}'
+        return f'{self.temp_unique_code}{" (replaced)" if self.is_replaced_by_new_code else ""} --> TransferTicket {self.transfer_ticket.transfer_ticket_id} ({"public" if self.transfer_ticket.is_public_transfer else "private"})'
