@@ -1,13 +1,10 @@
 from django.db import models
-from django.contrib.auth import get_user_model
 from ticket.models import Ticket
 from django.core.validators import RegexValidator
 
-User = get_user_model()
-
 class TransferTracking(models.Model):
     transfer_tracking_id = models.AutoField(primary_key=True, db_column='transfer_tracking_id')
-    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    user = models.ForeignKey('user.User', on_delete=models.SET_NULL, null=True, blank=True)
     recorded_datetime = models.DateTimeField(auto_now_add=True)
 
     class Meta:
