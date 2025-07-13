@@ -37,8 +37,31 @@ schema_view = get_schema_view(
    permission_classes=(permissions.AllowAny,),
 )
 
+from drf_yasg.views import get_schema_view
+from drf_yasg import openapi
+from rest_framework import permissions
+
+from django.conf import settings
+from django.conf.urls.static import static
+
+# Swagger 설정
+schema_view = get_schema_view(
+    openapi.Info(
+        title="WeTicket API",
+        default_version='v1',
+        description="WeTicket API Documentation",
+    ),
+    public=True,
+    permission_classes=(permissions.AllowAny,),
+)
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+
+    # Swagger URLs 추가
+    path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
+    path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
+
     # 공연 관련 URL
     path('api/performances/', include('performance.urls')),
     # 사용자 관련 URL
@@ -54,3 +77,5 @@ urlpatterns = [
     path('swagger.json', schema_view.without_ui(cache_timeout=0), name='schema-json'),
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
 ]
+
+urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
