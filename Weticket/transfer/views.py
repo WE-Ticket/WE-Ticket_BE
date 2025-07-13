@@ -125,8 +125,8 @@ class PrivateTransferTicketDetailView(views.APIView):
             
         serializer = TransferTicketDetailSerializer(transfer_ticket)
         data = serializer.data
-        data['created_datetime'] = created_datetime
-        data['expiry_datetime'] = expiry_datetime
+        data['code_created_datetime'] = created_datetime
+        data['code_expiry_datetime'] = expiry_datetime
         
         return Response(data, status=status.HTTP_200_OK)
     
