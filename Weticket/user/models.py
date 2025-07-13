@@ -36,6 +36,8 @@ class User(models.Model):
     push_notification_enabled = models.BooleanField(default=True)
     message_notification_enabled = models.BooleanField(default=True)
 
+    profile_image = models.TextField(null=True, blank=True)
+    
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

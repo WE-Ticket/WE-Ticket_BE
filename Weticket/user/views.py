@@ -5,6 +5,7 @@ from .serializers import *
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from .models import *
+from django.shortcuts import get_object_or_404
 
 
 term_type_keys = UserAgreement.get_term_type_keys()
@@ -75,3 +76,16 @@ class LoginView(views.APIView):
                 "user_id": user.user_id,
             }, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class MyPageView(views.APIView):
+    """
+    마이페이지 정보 조회
+    """
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        
+        user = get_object_or_404(User, user_id=user_id)
+        
+        serializer = MyPageSerializer(user)
+        data = serializer.data
+        return Response(data, status=status.HTTP_200_OK)
