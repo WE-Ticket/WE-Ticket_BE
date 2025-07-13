@@ -26,6 +26,8 @@ urlpatterns = [
     
     path('my-ticket-list/registered/', MyRegisteredTransferTicketView.as_view(), name='my-registered-transfer-tickets'),
     path('my-ticket-list/transferable/', MyTransferableTicketView.as_view(), name='my-transferable-tickets'),
+    
+    path('transfer-ticket-register/', TransferTicketRegisterView.as_view(), name='transfer-ticket-register'),
 
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),

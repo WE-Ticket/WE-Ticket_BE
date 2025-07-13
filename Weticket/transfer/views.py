@@ -19,7 +19,7 @@ def create_unique_code():
         if not TransferTicketUniqueCode.objects.filter(temp_unique_code=unique_code).exists():
             return unique_code
 
-def generate_unique_code(transfer_ticket_id:int):
+def generate_unique_code(transfer_ticket_id):
     """주어진 양도 티켓의 고유번호 발급"""
     # 기존 고유번호 있으면 비활성화
     old_unique_code_data = TransferTicketUniqueCode.objects.filter(
@@ -226,3 +226,45 @@ class MyTransferableTicketView(views.APIView):
         
         serializer = MyTransferableTicketSerializer(tickets, many=True)
         return Response(serializer.data)
+
+class TransferTicketRegisterView(views.APIView):
+    """
+    양도 등록 요청
+    """
+    def post(self, request, format=None):
+        nft_ticket_id = request.data.get('nft_ticket_id')
+        is_public_transfer = request.data.get('is_public_transfer')
+        transfer_ticket_price = request.data.get('transfer_ticket_price')
+        
+        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        if not transfer_ticket_price: # 양도 가격 입력X면 정가로 세팅
+            transfer_ticket_price = nft_ticket.seat.seat_pricing.price
+        
+        # TODO: 추가VC인증
+        
+        # XXX: 양도 등록된 적이 있으면 (취소했다 재등록) --> 추후 고려
+        # if TransferTicket.objects.filter(nft_ticket = nft_ticket_id).exists():
+        #     existing_transfer_ticket = TransferTicket.objects.get(nft_ticket = nft_ticket_id)
+        #     if existing_transfer_ticket.transfer_status == 'cancelled':
+        #         existing_transfer_ticket.is_public_transfer = is_public_transfer
+        #         existing_transfer_ticket.transfer_ticket_price == transfer_ticket_price
+        #         existing_transfer_ticket.transfer_status = 'pending'
+        
+        transfer_ticket = TransferTicket.objects.create(
+            nft_ticket = nft_ticket,
+            is_public_transfer = is_public_transfer,
+            transfer_ticket_price = transfer_ticket_price
+        )
+        transfer_ticket.save()
+        
+        serializer = TransferTicketRegisterSerializer(transfer_ticket)
+        data = serializer.data
+        
+        # 비공개 거래면 고유번호 발급
+        # if is_public_transfer == 'False': # TODO: bool으로 비교하고 싶었는데.... 'False'를 bool로 그냥 형변환하면 (비어있지 않은 문자열)이기 때문에 True가 됨
+        if not data["is_public_transfer"]:
+            new_unique_code_data = generate_unique_code(data["transfer_ticket_id"])
+            data["unique_code"] = new_unique_code_data.temp_unique_code
+            data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
+        
+        return Response(data, status=status.HTTP_201_CREATED)
