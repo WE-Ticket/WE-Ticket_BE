@@ -33,6 +33,8 @@ class Ticket(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    
+    is_disabled = models.BooleanField(default=False) # 예매 취소, 양도 완료 시 티켓 비활성화
 
 
     class Meta:

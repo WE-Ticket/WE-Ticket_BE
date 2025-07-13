@@ -351,14 +351,18 @@ class TransferTicketProcessView(views.APIView):
         buyer_user_id = request.data.get('buyer_user_id')
         
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
-        nft_ticket = transfer_ticket.nft_ticket
+        old_nft_ticket = transfer_ticket.nft_ticket
         
-        # TODO: 양도 이행
+        # TODO: 양도 이행 (순서 바꿀 수 있음)
 
-        # DB 업데이트
-        nft_ticket.user = get_object_or_404(User, user_id = buyer_user_id)
-        nft_ticket.save()
+        # DB 업데이트: 기존 티켓 비활성화
+        old_nft_ticket.is_disabled = True
+        old_nft_ticket.save()
         
+        # DB 업데이트: 새 티켓 발급
+        # TODO: 새 티켓 발급 (DB에 새 티켓 삽입까지)
+        
+        # DB 업데이트: 양도 완료
         transfer_ticket.transfer_status = 'completed'
         transfer_ticket.finished_datetime = timezone.now()
         transfer_ticket.save()
