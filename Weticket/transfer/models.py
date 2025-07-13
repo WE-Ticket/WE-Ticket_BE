@@ -31,6 +31,7 @@ class TransferTicket(models.Model):
     created_datetime = models.DateTimeField(auto_now_add=True)
     buyer_payment_info = models.JSONField(null=True, blank=True)
     refund_records = models.JSONField(null=True, blank=True)
+    finished_datetime = models.DateTimeField(null=True)
     transfer_status = models.CharField(max_length=20, choices=TRANSFER_STATUS_CHOICES, default='pending')
     transaction_hash = models.BinaryField(max_length=32, null=True, blank=True)
 
@@ -63,6 +64,7 @@ class TransferTicketUniqueCode(models.Model):
         db_table = 'transfer_tickets_unique_code'
         indexes = [
             models.Index(fields=['transfer_ticket'], name='idx_transfer_ticket'),
+            models.Index(fields=['temp_unique_code'], name='idx_temp_unique_code'),
         ]
         
     def __str__(self):
