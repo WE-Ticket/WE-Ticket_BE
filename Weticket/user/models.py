@@ -7,9 +7,10 @@ from django.core.exceptions import ValidationError
 # 사용자
 class User(models.Model):
     IDENTITY_VERIFICATION_METHOD = [
-        ('none', 'none'),
-        ('mobile_id', 'mobile_id'),
-        ('general', 'general'),
+        ('none', 'none'), # 미인증
+        ('general', 'general'), # 일반 인증
+        ('mobile_id', 'mobile_id'), # 모바일 신분증 인증
+        ('mobile_id_totally', 'mobile_id_totally'), # 완전 인증
     ]
 
     AGREEMENT_TYPE_CHOICES = [
@@ -36,6 +37,8 @@ class User(models.Model):
     push_notification_enabled = models.BooleanField(default=True)
     message_notification_enabled = models.BooleanField(default=True)
 
+    profile_image = models.TextField(null=True, blank=True)
+    
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

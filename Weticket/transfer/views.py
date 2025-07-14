@@ -10,6 +10,9 @@ from datetime import timedelta
 import string
 import random
 from django.utils.dateparse import parse_date
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
+
 # Create your views here.
 def create_unique_code():
     """16자리 대문자 알파벳 고유번호 생성"""
@@ -94,6 +97,16 @@ class PrivateTransferTicketDetailView(views.APIView):
     """
     고유번호로 비공개 티켓 세부 정보 조회
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "temp_unique_code": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["temp_unique_code"],
+            example={"temp_unique_code":'AAAAAAAAAAAAAAAA'}
+        )
+    )
     def post(self, request, format=None):
         temp_unique_code = request.data.get('temp_unique_code')
         unique_code_data = get_object_or_404(TransferTicketUniqueCode, temp_unique_code=temp_unique_code)
@@ -135,6 +148,16 @@ class TransferTicketUniqueCodeLookupView(views.APIView):
     """
     고유번호 조회
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id"],
+            example={"transfer_ticket_id":1}
+        )
+    )
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
         unique_code_data = TransferTicketUniqueCode.objects.filter(
@@ -169,6 +192,16 @@ class TransferTicketUniqueCodeRegeneratorView(views.APIView):
     """
     고유번호 재발급
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id"],
+            example={"transfer_ticket_id":1}
+        )
+    )
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
         new_unique_code_data = generate_unique_code(transfer_ticket_id)
@@ -182,6 +215,18 @@ class MyRegisteredTransferTicketView(views.APIView):
     """
     양도 등록한 내 티켓 리스트 조회 (기간 필터)
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "start_date": openapi.Schema(type=openapi.TYPE_STRING),
+                "end_date": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["user_id"],
+            example={"user_id":1, "start_date":"2025-07-20", "end_date":None}
+        )
+    )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
         start_date = request.data.get('start_date')
@@ -205,7 +250,18 @@ class MyTransferableTicketView(views.APIView):
     """
     양도 가능한 내 티켓 리스트 조회 (기간 필터)
     """
-    
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "start_date": openapi.Schema(type=openapi.TYPE_STRING),
+                "end_date": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["user_id"],
+            example={"user_id":1, "start_date":"2025-07-20", "end_date":None}
+        )
+    )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
         start_date = request.data.get('start_date')
@@ -225,4 +281,195 @@ class MyTransferableTicketView(views.APIView):
             tickets = tickets.filter(performance_session__session_datetime__lte=parse_date(end_date))
         
         serializer = MyTransferableTicketSerializer(tickets, many=True)
+
         return Response(serializer.data)
+
+class TransferTicketRegisterView(views.APIView):
+    """
+    양도 등록 요청
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "is_public_transfer": openapi.Schema(type=openapi.TYPE_BOOLEAN),
+                "transfer_ticket_price": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["nft_ticket_id", "is_public_transfer"],
+            example={
+                "nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c",
+                "is_public_transfer": True,
+                "transfer_ticket_price": None
+            }
+        )
+    )
+    def post(self, request, format=None):
+        nft_ticket_id = request.data.get('nft_ticket_id')
+        is_public_transfer = request.data.get('is_public_transfer')
+        transfer_ticket_price = request.data.get('transfer_ticket_price')
+        
+        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        if not transfer_ticket_price: # 양도 가격 입력X면 정가로 세팅
+            transfer_ticket_price = nft_ticket.seat.seat_pricing.price
+        
+        # TODO: 추가VC인증
+        
+        # XXX: 양도 등록된 적이 있으면 (취소했다 재등록) --> 추후 고려
+        # if TransferTicket.objects.filter(nft_ticket = nft_ticket_id).exists():
+        #     existing_transfer_ticket = TransferTicket.objects.get(nft_ticket = nft_ticket_id)
+        #     if existing_transfer_ticket.transfer_status == 'cancelled':
+        #         existing_transfer_ticket.is_public_transfer = is_public_transfer
+        #         existing_transfer_ticket.transfer_ticket_price == transfer_ticket_price
+        #         existing_transfer_ticket.transfer_status = 'pending'
+        
+        transfer_ticket = TransferTicket.objects.create(
+            nft_ticket = nft_ticket,
+            is_public_transfer = is_public_transfer,
+            transfer_ticket_price = transfer_ticket_price
+        )
+        transfer_ticket.save()
+        
+        serializer = TransferTicketRegisterSerializer(transfer_ticket)
+        data = serializer.data
+        
+        # 비공개 거래면 고유번호 발급
+        if not data["is_public_transfer"]:
+            new_unique_code_data = generate_unique_code(data["transfer_ticket_id"])
+            data["unique_code"] = new_unique_code_data.temp_unique_code
+            data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
+        
+        return Response(data, status=status.HTTP_201_CREATED)
+
+
+class TransferTicketCancelView(views.APIView):
+    """
+    양도 취소 요청
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id"],
+            example={"transfer_ticket_id":1}
+        )
+    )
+    def post(self, request, format=None):
+        transfer_ticket_id = request.data.get('transfer_ticket_id')
+        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
+        
+        # 양도 진행중/완료/취소 상태면 403_FORBIDDEN 반환
+        if transfer_ticket.transfer_status != 'pending':
+            return Response(
+                {
+                    'error': 'Transfer cannot be cancelled',
+                    'transfer_status': transfer_ticket.transfer_status
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # 양도 취소 후 200_OK 반환
+        transfer_ticket.transfer_status = 'cancelled'
+        transfer_ticket.save()
+        
+        return Response(
+            {
+                'detail':'Transfer successfully cancelled',
+                'transfer_ticket_id': transfer_ticket.transfer_ticket_id,
+                'transfer_status': transfer_ticket.transfer_status
+            },
+            status=status.HTTP_200_OK
+        )
+    
+class TransferTicketTogglePublicView(views.APIView):
+    """
+    양도 방식 변경 요청
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id"],
+            example={"transfer_ticket_id":1}
+        )
+    )
+    def post(self, request, format=None):
+        transfer_ticket_id = request.data.get('transfer_ticket_id')
+        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
+        
+        # 양도 진행중/완료/취소 상태면 403_FORBIDDEN 반환
+        if transfer_ticket.transfer_status != 'pending':
+            return Response(
+                {
+                    'error': 'Transfer method (public/private) cannot be changed',
+                    'transfer_status': transfer_ticket.transfer_status
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # 양도 방식 변경
+        transfer_ticket.is_public_transfer = not transfer_ticket.is_public_transfer
+        transfer_ticket.save()
+        
+        serializer = TransferTicketRegisterSerializer(transfer_ticket)
+        data = serializer.data
+        
+        # 공개 -> 비공개면 고유번호 발급
+        if not data["is_public_transfer"]:
+            new_unique_code_data = generate_unique_code(data["transfer_ticket_id"])
+            data["unique_code"] = new_unique_code_data.temp_unique_code
+            data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
+        
+        # 비공개 -> 공개면 고유번호 비활성화
+        old_unique_code_data = TransferTicketUniqueCode.objects.filter(
+            transfer_ticket=transfer_ticket_id
+        ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
+        if old_unique_code_data:
+            old_unique_code_data.is_replaced_by_new_code = True
+            old_unique_code_data.save()
+        
+        return Response(data, status=status.HTTP_200_OK)
+
+class TransferTicketProcessView(views.APIView):
+    """
+    양도 이행
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "buyer_user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id", "buyer_user_id"],
+            example={"transfer_ticket_id":1, "buyer_user_id":1}
+        )
+    )
+    def post(self, request, format=None):
+        transfer_ticket_id = request.data.get('transfer_ticket_id')
+        buyer_user_id = request.data.get('buyer_user_id')
+        
+        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
+        old_nft_ticket = transfer_ticket.nft_ticket
+        
+        # TODO: 양도 이행 (순서 바꿀 수 있음)
+
+        # DB 업데이트: 기존 티켓 비활성화
+        old_nft_ticket.is_disabled = True
+        old_nft_ticket.save()
+        
+        # DB 업데이트: 새 티켓 발급
+        # TODO: 새 티켓 발급 (DB에 새 티켓 삽입까지)
+        
+        # DB 업데이트: 양도 완료
+        transfer_ticket.transfer_status = 'completed'
+        transfer_ticket.finished_datetime = timezone.now()
+        transfer_ticket.save()
+        
+        serializer = TransferTicketProcessSerializer(transfer_ticket)
+        data = serializer.data
+        return Response(data, status=status.HTTP_200_OK)

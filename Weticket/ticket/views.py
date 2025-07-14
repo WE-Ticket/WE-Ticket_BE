@@ -4,11 +4,15 @@ from rest_framework.response import Response
 from .serializers import PerformanceScheduleSerializer
 from performance.models import *
 from ticket.models import Ticket
+from transfer.models import TransferTicket
 from .serializers import *
 from django.shortcuts import get_object_or_404
 from .utils import parse_seat_number
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
+from django.db.models import Case, When, Value, CharField, IntegerField, Exists, OuterRef, Subquery
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 # Create your views here.
 class PerformanceScheduleView(views.APIView):
     """
@@ -163,3 +167,161 @@ class TicketCreateView(views.APIView):
                 "nft_status": "pending"
             }, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class TicketOwnedListView(views.APIView):
+    """
+    내 티켓 목록 (상태 필터)
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "oned_ticket_state": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    enum=['pending', 'transferring', 'completed'],
+                    description="티켓 상태 (pending: 입장 예정, transferring: 양도 중, completed: 사용 완료)"
+                ),
+            },
+            required=["user_id"],
+            example={"user_id":1, "owned_ticket_state":"pending"}
+        )
+    )
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        owned_ticket_state = request.data.get('state')
+        
+        transfer_subquery = TransferTicket.objects.filter(
+            nft_ticket=OuterRef('pk'),
+            transfer_status__in=['pending', 'in_progress']
+        ).order_by('-created_datetime')
+        
+        owned_ticket_list = Ticket.objects.filter(
+            user__user_id = user_id,
+            is_disabled = False # 현재 소유한 티켓만
+        ).annotate(
+            owned_ticket_state = Case( 
+                When(
+                    Exists(transfer_subquery),
+                    then=Value('transferring') # 양도 중
+                ),
+                When(
+                    performance_session__session_datetime__lte=timezone.now(),
+                    then=Value('completed') # 사용 완료
+                ),
+                default=Value('pending'), # 입장 예정
+                output_field=CharField()
+            ),
+            transfer_ticket_id = Case(
+                When(
+                    Exists(transfer_subquery),
+                    then=Subquery(transfer_subquery.values('transfer_ticket_id')[:1])
+                ),
+                default=Value(None),
+                output_field=IntegerField(null=True)
+            )
+        )
+        
+        # 상태 필터
+        if owned_ticket_state:
+            owned_ticket_list = owned_ticket_list.filter(owned_ticket_state=owned_ticket_state) #FIXME: owned_ticket_state는 annotation이라 이걸로 filter 불가능
+        
+        serializer = TicketOwnedListSerializer(owned_ticket_list, many=True)
+        data = serializer.data
+        return Response(data, status=status.HTTP_200_OK)
+
+class TicketTouchedListView(views.APIView):
+    """
+    구매 이력 (상태 필터, 기간 필터)
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "touched_ticket_state": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    enum=['bought', 'selled', 'cancelled'],
+                    description="티켓 상태 ('bought': 구매 (예매/양도 구매), 'selled': 판매 (양도 완료), 'cancelled':  취소/환불 (예매 취소))"
+                ),
+                "start_date": openapi.Schema(type=openapi.TYPE_STRING),
+                "end_date": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["user_id"],
+            example={"user_id":1, "owned_ticket_state":None, "start_date":None, "end_date":None}
+        )
+    )
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        touched_ticket_state = request.data.get('state')
+        start_date = request.data.get('start_date')
+        end_date = request.data.get('end_date')
+        
+        transfer_subquery = TransferTicket.objects.filter(
+            nft_ticket=OuterRef('pk'),
+        )
+        transfer_subquery2 = transfer_subquery.filter(
+            transfer_status='completed'
+        )
+        
+        touched_ticket_list = Ticket.objects.filter(
+            user__user_id = user_id # 현재 소유권과 상관없이, 사용자가 거쳐간 티켓
+        ).annotate(
+            touched_ticket_state = Case(
+                When(
+                    is_disabled = False,
+                    then=Value('bought') # 구매 (예매, 양도 구매)
+                ),
+                When(
+                    Exists(transfer_subquery2),
+                    then=Value('selled') # 판매 (양도 완료)
+                ),
+                default=Value('cancelled'), # 취소/환불 (예매 취소)
+                output_field=CharField()
+            ),
+            transfer_ticket_id = Case(
+                When(
+                    Exists(transfer_subquery),
+                    then=Subquery(transfer_subquery.order_by('-created_datetime')[:1].values('transfer_ticket_id'))
+                ),
+                default=Value(None),
+                output_field=IntegerField(null=True)
+            )
+        )
+        
+        # 상태 필터
+        if touched_ticket_state:
+            touched_ticket_list = touched_ticket_list.filter(touched_ticket_state=touched_ticket_state)
+            
+        # TODO: 기간 입력된 경우 추가 필터링
+        # 아래는 공연 일시로 필터링 걸어놨는데, 원래는 결제 일시 기준으로 필터 걸어야 함.
+        # if start_date:
+        #     touched_ticket_list = touched_ticket_list.filter(performance_session__session_datetime__gte=parse_date(start_date))
+        # if end_date:
+        #     touched_ticket_list = touched_ticket_list.filter(performance_session__session_datetime__lte=parse_date(end_date))
+        
+        serializer = TicketTouchedListSerializer(touched_ticket_list, many=True)
+        data = serializer.data
+        return Response(data, status=status.HTTP_200_OK)
+
+class TicketDetailView(views.APIView):
+    """
+    티켓 상세 정보 조회
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["nft_ticket_id"],
+            example={"nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c"}
+        )
+    )
+    def post(self, request, format=None):
+        nft_ticket_id = request.data.get('nft_ticket_id')
+        
+        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        serializer = TicketDetailSerializer(nft_ticket)
+        data = serializer.data
+        return Response(data, status=status.HTTP_200_OK)
