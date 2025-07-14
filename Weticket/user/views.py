@@ -81,6 +81,16 @@ class MyPageView(views.APIView):
     """
     마이페이지 정보 조회
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["user_id"],
+            example={"user_id":1}
+        )
+    )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
         

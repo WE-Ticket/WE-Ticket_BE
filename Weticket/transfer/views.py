@@ -11,6 +11,9 @@ from datetime import timedelta
 import string
 import random
 from django.utils.dateparse import parse_date
+from drf_yasg.utils import swagger_auto_schema
+from drf_yasg import openapi
+
 # Create your views here.
 def create_unique_code():
     """16자리 대문자 알파벳 고유번호 생성"""
@@ -95,6 +98,16 @@ class PrivateTransferTicketDetailView(views.APIView):
     """
     고유번호로 비공개 티켓 세부 정보 조회
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "temp_unique_code": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["temp_unique_code"],
+            example={"temp_unique_code":'AAAAAAAAAAAAAAAA'}
+        )
+    )
     def post(self, request, format=None):
         temp_unique_code = request.data.get('temp_unique_code')
         unique_code_data = get_object_or_404(TransferTicketUniqueCode, temp_unique_code=temp_unique_code)
@@ -136,6 +149,16 @@ class TransferTicketUniqueCodeLookupView(views.APIView):
     """
     고유번호 조회
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id"],
+            example={"transfer_ticket_id":1}
+        )
+    )
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
         unique_code_data = TransferTicketUniqueCode.objects.filter(
@@ -170,6 +193,16 @@ class TransferTicketUniqueCodeRegeneratorView(views.APIView):
     """
     고유번호 재발급
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id"],
+            example={"transfer_ticket_id":1}
+        )
+    )
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
         new_unique_code_data = generate_unique_code(transfer_ticket_id)
@@ -183,6 +216,18 @@ class MyRegisteredTransferTicketView(views.APIView):
     """
     양도 등록한 내 티켓 리스트 조회 (기간 필터)
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "start_date": openapi.Schema(type=openapi.TYPE_STRING),
+                "end_date": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["user_id"],
+            example={"user_id":1, "start_date":"2025-07-20", "end_date":None}
+        )
+    )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
         start_date = request.data.get('start_date')
@@ -206,7 +251,18 @@ class MyTransferableTicketView(views.APIView):
     """
     양도 가능한 내 티켓 리스트 조회 (기간 필터)
     """
-    
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "start_date": openapi.Schema(type=openapi.TYPE_STRING),
+                "end_date": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["user_id"],
+            example={"user_id":1, "start_date":"2025-07-20", "end_date":None}
+        )
+    )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
         start_date = request.data.get('start_date')
@@ -232,6 +288,22 @@ class TransferTicketRegisterView(views.APIView):
     """
     양도 등록 요청
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "is_public_transfer": openapi.Schema(type=openapi.TYPE_BOOLEAN),
+                "transfer_ticket_price": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["nft_ticket_id", "is_public_transfer"],
+            example={
+                "nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c",
+                "is_public_transfer": True,
+                "transfer_ticket_price": None
+            }
+        )
+    )
     def post(self, request, format=None):
         nft_ticket_id = request.data.get('nft_ticket_id')
         is_public_transfer = request.data.get('is_public_transfer')
@@ -274,6 +346,16 @@ class TransferTicketCancelView(views.APIView):
     """
     양도 취소 요청
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id"],
+            example={"transfer_ticket_id":1}
+        )
+    )
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
@@ -305,6 +387,16 @@ class TransferTicketTogglePublicView(views.APIView):
     """
     양도 방식 변경 요청
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id"],
+            example={"transfer_ticket_id":1}
+        )
+    )
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
@@ -346,6 +438,17 @@ class TransferTicketProcessView(views.APIView):
     """
     양도 이행
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "buyer_user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id", "buyer_user_id"],
+            example={"transfer_ticket_id":1, "buyer_user_id":1}
+        )
+    )
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
         buyer_user_id = request.data.get('buyer_user_id')

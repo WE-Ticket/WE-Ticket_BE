@@ -172,6 +172,21 @@ class TicketOwnedListView(views.APIView):
     """
     내 티켓 목록 (상태 필터)
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "oned_ticket_state": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    enum=['pending', 'transferring', 'completed'],
+                    description="티켓 상태 (pending: 입장 예정, transferring: 양도 중, completed: 사용 완료)"
+                ),
+            },
+            required=["user_id"],
+            example={"user_id":1, "owned_ticket_state":"pending"}
+        )
+    )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
         owned_ticket_state = request.data.get('state')
@@ -209,7 +224,7 @@ class TicketOwnedListView(views.APIView):
         
         # 상태 필터
         if owned_ticket_state:
-            owned_ticket_list = owned_ticket_list.filter(owned_ticket_state=owned_ticket_state)
+            owned_ticket_list = owned_ticket_list.filter(owned_ticket_state=owned_ticket_state) #FIXME: owned_ticket_state는 annotation이라 이걸로 filter 불가능
         
         serializer = TicketOwnedListSerializer(owned_ticket_list, many=True)
         data = serializer.data
@@ -219,6 +234,23 @@ class TicketTouchedListView(views.APIView):
     """
     구매 이력 (상태 필터, 기간 필터)
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "touched_ticket_state": openapi.Schema(
+                    type=openapi.TYPE_STRING,
+                    enum=['bought', 'selled', 'cancelled'],
+                    description="티켓 상태 ('bought': 구매 (예매/양도 구매), 'selled': 판매 (양도 완료), 'cancelled':  취소/환불 (예매 취소))"
+                ),
+                "start_date": openapi.Schema(type=openapi.TYPE_STRING),
+                "end_date": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["user_id"],
+            example={"user_id":1, "owned_ticket_state":None, "start_date":None, "end_date":None}
+        )
+    )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
         touched_ticket_state = request.data.get('state')
@@ -276,6 +308,16 @@ class TicketDetailView(views.APIView):
     """
     티켓 상세 정보 조회
     """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["nft_ticket_id"],
+            example={"nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c"}
+        )
+    )
     def post(self, request, format=None):
         nft_ticket_id = request.data.get('nft_ticket_id')
         
