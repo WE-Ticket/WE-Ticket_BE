@@ -3,7 +3,6 @@ from rest_framework import views, status
 from rest_framework.response import Response
 from .serializers import *
 from .models import *
-from user.models import User
 from django.utils import timezone
 from django.db.models import Exists, OuterRef, F
 from rest_framework.pagination import PageNumberPagination
@@ -23,7 +22,7 @@ def create_unique_code():
         if not TransferTicketUniqueCode.objects.filter(temp_unique_code=unique_code).exists():
             return unique_code
 
-def generate_unique_code(transfer_ticket_id):
+def generate_unique_code(transfer_ticket_id:int):
     """주어진 양도 티켓의 고유번호 발급"""
     # 기존 고유번호 있으면 비활성화
     old_unique_code_data = TransferTicketUniqueCode.objects.filter(
@@ -282,6 +281,7 @@ class MyTransferableTicketView(views.APIView):
             tickets = tickets.filter(performance_session__session_datetime__lte=parse_date(end_date))
         
         serializer = MyTransferableTicketSerializer(tickets, many=True)
+
         return Response(serializer.data)
 
 class TransferTicketRegisterView(views.APIView):
