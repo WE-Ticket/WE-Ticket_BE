@@ -22,6 +22,7 @@ urlpatterns = [
    path('my-page/', MyPageView.as_view(), name='my-page'),
    
    path('identity-verification-method/', IdentityVerificationMethodView.as_view(), name='identity-verification-method'),
+   path('identity-verification-record/', IdentityVerificationRecordView.as_view(), name='identity-verification-record'),
 
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),

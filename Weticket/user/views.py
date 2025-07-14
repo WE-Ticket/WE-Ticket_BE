@@ -129,3 +129,51 @@ class IdentityVerificationMethodView(views.APIView):
             },
             status=status.HTTP_200_OK
         )
+
+class IdentityVerificationRecordView(views.APIView):
+    """
+    인증 정보 저장
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "verification_result": openapi.Schema(type=openapi.TYPE_OBJECT, #TODO: serializer 이용해서 가독성 좋게 수정할 것
+                    properties={
+                        "ci": openapi.Schema(type=openapi.TYPE_STRING),
+                        "pid": openapi.Schema(type=openapi.TYPE_STRING),
+                        "name": openapi.Schema(type=openapi.TYPE_STRING),
+                        "phone": openapi.Schema(type=openapi.TYPE_STRING),
+                        "birthday": openapi.Schema(type=openapi.TYPE_STRING),
+                        "provider": openapi.Schema(type=openapi.TYPE_STRING),
+                    }                            
+                )
+            },
+            required=["user_id", "verification_result"],
+            example={
+                "user_id":1,
+                "verification_result": {    "ci": "Suikef/4fkl32jk0skFGnlasWk…",
+                                            "pid": "cokakao",
+                                            "name": "홍길동",
+                                            "phone": "010-0000-0000", 
+                                            "birthday": "20021215",
+                                            "provider": "cokakao"
+                                        },
+            }
+        )
+    )
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        
+        user = get_object_or_404(User, user_id=user_id)
+        
+        # TODO: DB에 저장 (암호화)
+        
+        return Response(
+            {
+                'message': '본인인증 결과 저장 성공',
+                'user_id': user.user_id,
+            },
+            status=status.HTTP_201_CREATED
+        )
