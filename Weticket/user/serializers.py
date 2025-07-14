@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import *
+from ticket.models import Ticket
 
 
 TERM_TYPE_CHOICES = UserAgreement.TERM_TYPE_CHOICES
@@ -87,7 +88,14 @@ class MyPageSerializer(serializers.ModelSerializer):
         ]
     
     def get_owned_tickets_count(self, obj):
-        return 0 #FIXME
+        owned_ticket_list = Ticket.objects.filter(
+            user__user_id = obj.user_id,
+            is_disabled = False # 현재 소유한 티켓만
+        )
+        return len(owned_ticket_list)
         
     def get_ticket_history_count(self, obj):
-        return 0 #FIXME
+        touched_ticket_list = Ticket.objects.filter(
+            user__user_id = obj.user_id # 현재 소유권과 상관없이, 사용자가 거쳐간 티켓
+        )
+        return len(touched_ticket_list)
