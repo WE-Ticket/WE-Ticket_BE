@@ -99,3 +99,33 @@ class MyPageView(views.APIView):
         serializer = MyPageSerializer(user)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
+
+class IdentityVerificationMethodView(views.APIView):
+    """
+    내 인증 상태 조회
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["user_id"],
+            example={"user_id":1}
+        )
+    )
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        
+        user = get_object_or_404(User, user_id=user_id)
+        
+        return Response(
+            {
+                'message': '본인인증 단계 조회 성공',
+                'user_id': user.user_id,
+                'identity_verification_method': user.identity_verification_method,
+                'last_verification_datetime': user.last_verification_datetime
+                
+            },
+            status=status.HTTP_200_OK
+        )
