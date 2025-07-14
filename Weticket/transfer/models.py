@@ -11,7 +11,8 @@ class TransferTracking(models.Model):
         db_table = 'transfer_tracking'
         
     def __str__(self):
-        return f'{self.full_name} ({self.user_did})'
+        return f'{self.transfer_tracking_id}'
+        # return f'{self.full_name} ({self.user_did})'
 
 
 class TransferTicket(models.Model):
@@ -28,7 +29,7 @@ class TransferTicket(models.Model):
     created_datetime = models.DateTimeField(auto_now_add=True)
     buyer_payment_info = models.JSONField(null=True, blank=True)
     refund_records = models.JSONField(null=True, blank=True)
-    finished_datetime = models.DateTimeField(blank=True)
+    finished_datetime = models.DateTimeField(null=True, blank=True)
     transfer_status = models.CharField(max_length=20, choices=TRANSFER_STATUS_CHOICES, default='pending')
     transaction_hash = models.BinaryField(max_length=32, null=True, blank=True)
 
