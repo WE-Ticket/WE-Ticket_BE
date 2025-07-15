@@ -69,7 +69,7 @@ def get_token_uri(token_id: int):
         raise e
 
 
-def transfer_ticket(from_address: str, to_address: str, token_id: int):
+def transfer_ticket(token_id, from_did, to_did, to_address):
     """
     NFT 토큰 전송 함수
     :param from_address: 보내는 사람 주소 (내 지갑)
@@ -79,14 +79,19 @@ def transfer_ticket(from_address: str, to_address: str, token_id: int):
     """
     try:
         nonce = w3.eth.get_transaction_count(account.address)
-        txn = contract.functions.safeTransferFrom(from_address, to_address, token_id).buildTransaction({
+        txn = contract.functions.transferTicket( 
+            token_id,      # 토큰 ID
+            from_did,      # 이전 소유자 DID
+            to_did,        # 새 소유자 DID  
+            to_address     # 새 소유자 지갑 주소
+            ).build_transaction({
             'chainId': 11155111,
-            'gas': 300000,
-            'gasPrice': w3.toWei('20', 'gwei'),
+            'gas': 500000,
+            'gasPrice': w3.to_wei('20', 'gwei'),
             'nonce': nonce,
         })
         signed_txn = w3.eth.account.sign_transaction(txn, private_key=PRIVATE_KEY)
-        tx_hash = w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+        tx_hash = w3.eth.send_raw_transaction(signed_txn.raw_transaction)
 
         receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
         if receipt.status != 1:
