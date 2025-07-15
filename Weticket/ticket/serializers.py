@@ -101,6 +101,34 @@ class TicketCreateSerializer(serializers.Serializer):
 
         return ticket
 
+    def to_blockchain_args(self):
+        user = self.validated_data['user']
+        seat = self.validated_data['seat']
+        session = self.validated_data['performance_session']
+
+        did = user.login_id
+        performance_id = session.performance.performance_id
+        session_id = session.performance_session_id
+        seat_number = seat.seat_number
+        price = seat.seat_pricing.price
+        datetime_str = session.session_datetime.isoformat()
+
+        auth_level = user.identity_verification_method
+        public_key = "TEMP_PUBLIC_KEY"  # 임시 값
+        auth_timestamp = user.last_verification_datetime.isoformat() if user.last_verification_datetime else ""
+
+        return (
+            did,
+            performance_id,
+            session_id,
+            seat_number,
+            price,
+            datetime_str,
+            auth_level,
+            public_key,
+            auth_timestamp
+        )
+    
 class TicketSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket

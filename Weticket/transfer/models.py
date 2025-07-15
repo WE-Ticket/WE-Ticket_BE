@@ -5,8 +5,13 @@ from django.core.validators import RegexValidator
 class TransferTracking(models.Model):
     transfer_tracking_id = models.AutoField(primary_key=True, db_column='transfer_tracking_id')
     user = models.ForeignKey('user.User', on_delete=models.SET_NULL, null=True, blank=True)
-    recorded_datetime = models.DateTimeField(auto_now_add=True)
+    
+    address = models.CharField(max_length=50)
+    #XXX: 수집하되 DB에 저장 안 함: 신분증 사본, 생체인증 해시
 
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
     class Meta:
         db_table = 'transfer_tracking'
         

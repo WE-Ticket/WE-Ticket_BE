@@ -14,6 +14,7 @@ from django.db.models import Case, When, Value, CharField, IntegerField, Exists,
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from .blockchain_service import mint_ticket
+import time
 
 # Create your views here.
 class PerformanceScheduleView(views.APIView):
@@ -164,20 +165,63 @@ class TicketCreateView(views.APIView):
         serializer = TicketCreateSerializer(data=request.data)
         if serializer.is_valid():
             ticket = serializer.save()
-             # 민팅 요청
-            to_addr = ticket.user.wallet_address  # 유저 지갑 주소 필드가 있다고 가정
-            token_uri = ticket.nft_token_uri or "https://example.com/metadata/default.json"
-            tx_hash = mint_ticket(to_addr, token_uri)
+
+            user = ticket.user
+            seat = ticket.seat
+            session = ticket.performance_session
+
+            # DID
+            did = user.login_id
+            # 공연 id
+            concert_id = session.performance.performance_id
+            # 세션 id
+            session_id = session.performance_session_id
+            # 좌석 번호
+            seat_number = seat.seat_number
+            # 가격 (SeatPricing의 price)
+            price = seat.seat_pricing.price
+            # session datetime → unix timestamp (int)
+            datetime_ts = int(session.session_datetime.timestamp())
+
+            # auth_level 문자열 → uint8 매핑
+            AUTH_LEVEL_MAP = {
+                'none': 0,
+                'general': 1,
+                'mobile_id': 2,
+                'mobile_id_totally': 3,
+            }
+            auth_level_int = AUTH_LEVEL_MAP.get(user.identity_verification_method, 0)
+
+            # public_key 임시값
+            public_key = "TEMP_PUBLIC_KEY"
+            # last_verification_datetime → unix timestamp or 0
+            auth_timestamp_ts = int(user.last_verification_datetime.timestamp()) if user.last_verification_datetime else 0
+
+            tx_hash = mint_ticket(
+                did,
+                concert_id,
+                session_id,
+                seat_number,
+                price,
+                datetime_ts,
+                auth_level_int,
+                public_key,
+                auth_timestamp_ts,
+            )
 
             ticket.transaction_hash = tx_hash
             ticket.nft_status = 'pending'
             ticket.save()
+
             return Response({
                 "nft_ticket_id": ticket.nft_ticket_id,
                 "nft_status": ticket.nft_status,
                 "transaction_hash": tx_hash,
             }, status=status.HTTP_201_CREATED)
+
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
 class TicketOwnedListView(views.APIView):
     """
     내 티켓 목록 (상태 필터)

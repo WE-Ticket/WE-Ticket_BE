@@ -28,7 +28,7 @@ with open(abi_path, "r") as abi_file:
 contract = w3.eth.contract(address=w3.to_checksum_address(NFT_CONTRACT_ADDRESS), abi=contract_abi)
 
 
-def mint_ticket(did, concert_id, session_id, seat_number, price, datetime, auth_level, public_key, auth_timestamp):
+def mint_ticket(did, concert_id, session_id, seat_number, price, datetime_ts, auth_level_int, public_key, auth_timestamp_ts):
     """
     NFT 티켓 minting 함수
     :param to_address: NFT 받을 지갑 주소 (유저 주소)
@@ -37,12 +37,14 @@ def mint_ticket(did, concert_id, session_id, seat_number, price, datetime, auth_
     """
     try:
         nonce = w3.eth.get_transaction_count(account.address)
-        txn = contract.functions.mintTicket(did, concert_id, session_id, seat_number, price, datetime, auth_level, public_key, auth_timestamp).build_transaction({
-            'chainId': 11155111,  # Sepolia 체인 ID
-            'gas': 500000,
-            'gasPrice': w3.to_wei('20', 'gwei'),
+        txn = contract.functions.mintTicket(
+            did, concert_id, session_id, seat_number,
+            price, datetime_ts, auth_level_int,
+            public_key, auth_timestamp_ts
+        ).build_transaction({
             'nonce': nonce,
         })
+
 
         signed_txn = w3.eth.account.sign_transaction(txn, private_key=PRIVATE_KEY)
         tx_hash = w3.eth.send_raw_transaction(signed_txn.raw_transaction)
@@ -52,8 +54,15 @@ def mint_ticket(did, concert_id, session_id, seat_number, price, datetime, auth_
             raise Exception("Transaction failed")
 
         return tx_hash.hex()
+    
     except Exception as e:
-        raise e
+        import traceback
+        print("=== mint_ticket ERROR ===")
+        traceback.print_exc()
+        print("ERROR MESSAGE:", e)
+        # 실패 원인 메시지 서버 로그로 확인 가능하게 출력
+
+        raise Exception(f"Transaction failed: {str(e)}")
 
 
 def get_token_uri(token_id: int):
