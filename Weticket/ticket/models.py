@@ -16,7 +16,7 @@ class Ticket(models.Model):
         on_delete=models.CASCADE,
         db_column='seat_id'
     )
-    payment_info = models.JSONField(null=True, blank=True)
+    payment = models.ForeignKey('ticket.Payment', on_delete=models.CASCADE, db_column='payment_id', related_name='ticket', null=True, blank=True)
 
     NFT_STATUS_CHOICES = [
     ('pending', '발행 대기'),
@@ -29,7 +29,6 @@ class Ticket(models.Model):
         choices=NFT_STATUS_CHOICES,
         default='pending',
     )
-
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -47,3 +46,29 @@ class Ticket(models.Model):
 
     def __str__(self):
         return self.nft_ticket_id
+
+# 결제 및 환불 내역
+class Payment(models.Model):
+    TYPE_CHOICES = [
+        ('buy_ticket', '티켓 구매'), # 결제
+        ('cancel_ticket', '티켓 취소'), # 환불
+        ('buy_transfer_ticket', '양도 구매'), # 결제
+        ('sell_transfer_ticket', '양도 판매'), # 환불
+    ]
+    STATUS_CHOICES = [
+        ('in_progress', '대기 중'),
+        ('completed', '완료'),
+    ]
+    
+    payment_id = models.AutoField(primary_key=True, db_column='payment_id')
+    user = models.ForeignKey('user.User', on_delete=models.CASCADE)
+    type = models.CharField(max_length=35, choices=TYPE_CHOICES, default='buy_ticket')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='completed')    
+    payment_info = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        db_table = 'payments'
+
+    def __str__(self):
+        return f'{self.payment_id}'

@@ -3,7 +3,7 @@ from rest_framework import status, views
 from rest_framework.response import Response
 from .serializers import PerformanceScheduleSerializer
 from performance.models import *
-from ticket.models import Ticket
+from ticket.models import *
 from transfer.models import TransferTicket
 from .serializers import *
 from django.shortcuts import get_object_or_404
@@ -168,7 +168,7 @@ class TicketCreateView(views.APIView):
             }, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-class TicketOwnedListView(views.APIView):
+class OwnedTicketListView(views.APIView):
     """
     내 티켓 목록 (상태 필터)
     """
@@ -226,11 +226,11 @@ class TicketOwnedListView(views.APIView):
         if owned_ticket_state:
             owned_ticket_list = owned_ticket_list.filter(owned_ticket_state=owned_ticket_state) #FIXME: owned_ticket_state는 annotation이라 이걸로 filter 불가능
         
-        serializer = TicketOwnedListSerializer(owned_ticket_list, many=True)
+        serializer = OwnedTicketListSerializer(owned_ticket_list, many=True)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
 
-class TicketTouchedListView(views.APIView):
+class PaymentHistoryView(views.APIView):
     """
     구매 이력 (상태 필터, 기간 필터)
     """
@@ -239,68 +239,37 @@ class TicketTouchedListView(views.APIView):
             type=openapi.TYPE_OBJECT,
             properties={
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
-                "touched_ticket_state": openapi.Schema(
-                    type=openapi.TYPE_STRING,
-                    enum=['bought', 'selled', 'cancelled'],
-                    description="티켓 상태 ('bought': 구매 (예매/양도 구매), 'selled': 판매 (양도 완료), 'cancelled':  취소/환불 (예매 취소))"
-                ),
+                "payment_type": openapi.Schema(type=openapi.TYPE_STRING),
                 "start_date": openapi.Schema(type=openapi.TYPE_STRING),
                 "end_date": openapi.Schema(type=openapi.TYPE_STRING),
             },
             required=["user_id"],
-            example={"user_id":1, "owned_ticket_state":None, "start_date":None, "end_date":None}
+            example={"user_id":1, "payment_type":None, "start_date":None, "end_date":None}
         )
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
-        touched_ticket_state = request.data.get('state')
+        payment_type = request.data.get('payment_type')
         start_date = request.data.get('start_date')
         end_date = request.data.get('end_date')
         
-        transfer_subquery = TransferTicket.objects.filter(
-            nft_ticket=OuterRef('pk'),
-        )
-        transfer_subquery2 = transfer_subquery.filter(
-            transfer_status='completed'
-        )
+        user = get_object_or_404(User, user_id=user_id)
         
-        touched_ticket_list = Ticket.objects.filter(
-            user__user_id = user_id # 현재 소유권과 상관없이, 사용자가 거쳐간 티켓
-        ).annotate(
-            touched_ticket_state = Case(
-                When(
-                    is_disabled = False,
-                    then=Value('bought') # 구매 (예매, 양도 구매)
-                ),
-                When(
-                    Exists(transfer_subquery2),
-                    then=Value('selled') # 판매 (양도 완료)
-                ),
-                default=Value('cancelled'), # 취소/환불 (예매 취소)
-                output_field=CharField()
-            ),
-            transfer_ticket_id = Case(
-                When(
-                    Exists(transfer_subquery),
-                    then=Subquery(transfer_subquery.order_by('-created_datetime')[:1].values('transfer_ticket_id'))
-                ),
-                default=Value(None),
-                output_field=IntegerField(null=True)
-            )
+        payment_history = Payment.objects.filter(
+            user__user_id = user_id
         )
+        # return Response({"data":payment_history.count}, status=status.HTTP_200_OK)
+        # 타입 필터
+        if payment_type:
+            payment_history = payment_history.filter(type=payment_type)
         
-        # 상태 필터
-        if touched_ticket_state:
-            touched_ticket_list = touched_ticket_list.filter(touched_ticket_state=touched_ticket_state)
-            
-        # TODO: 기간 입력된 경우 추가 필터링
-        # 아래는 공연 일시로 필터링 걸어놨는데, 원래는 결제 일시 기준으로 필터 걸어야 함.
-        # if start_date:
-        #     touched_ticket_list = touched_ticket_list.filter(performance_session__session_datetime__gte=parse_date(start_date))
-        # if end_date:
-        #     touched_ticket_list = touched_ticket_list.filter(performance_session__session_datetime__lte=parse_date(end_date))
+        # 기간 필터
+        if start_date:
+            payment_history = payment_history.filter(created_at__gte=parse_date(start_date))
+        if end_date:
+            payment_history = payment_history.filter(created_at__lte=parse_date(end_date))
         
-        serializer = TicketTouchedListSerializer(touched_ticket_list, many=True)
+        serializer = PaymentHistorySerializer(payment_history, many=True)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
 
