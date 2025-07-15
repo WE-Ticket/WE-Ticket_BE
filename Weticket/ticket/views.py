@@ -13,6 +13,8 @@ from drf_yasg import openapi
 from django.db.models import Case, When, Value, CharField, IntegerField, Exists, OuterRef, Subquery
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from .blockchain_service import mint_ticket
+
 # Create your views here.
 class PerformanceScheduleView(views.APIView):
     """
@@ -162,12 +164,20 @@ class TicketCreateView(views.APIView):
         serializer = TicketCreateSerializer(data=request.data)
         if serializer.is_valid():
             ticket = serializer.save()
+             # 민팅 요청
+            to_addr = ticket.user.wallet_address  # 유저 지갑 주소 필드가 있다고 가정
+            token_uri = ticket.nft_token_uri or "https://example.com/metadata/default.json"
+            tx_hash = mint_ticket(to_addr, token_uri)
+
+            ticket.transaction_hash = tx_hash
+            ticket.nft_status = 'pending'
+            ticket.save()
             return Response({
                 "nft_ticket_id": ticket.nft_ticket_id,
-                "nft_status": "pending"
+                "nft_status": ticket.nft_status,
+                "transaction_hash": tx_hash,
             }, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
 class TicketOwnedListView(views.APIView):
     """
     내 티켓 목록 (상태 필터)

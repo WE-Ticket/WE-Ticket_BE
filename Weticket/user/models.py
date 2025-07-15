@@ -38,6 +38,7 @@ class User(models.Model):
     message_notification_enabled = models.BooleanField(default=True)
 
     profile_image = models.TextField(null=True, blank=True)
+    wallet_address = models.CharField(max_length=42, blank=True, null=True) # 블록체인 지갑 주소 추가
     
     created_at = models.DateTimeField(default=timezone.now)
 

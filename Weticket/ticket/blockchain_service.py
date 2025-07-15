@@ -1,0 +1,94 @@
+import os
+from web3 import Web3
+import json
+from dotenv import load_dotenv
+load_dotenv()
+# 환경 변수에서 값 가져오기
+SEPOLIA_URL = os.getenv("SEPOLIA_URL")
+PRIVATE_KEY = os.getenv("PRIVATE_KEY")
+NFT_CONTRACT_ADDRESS = os.getenv("NFT_CONTRACT_ADDRESS")
+
+# web3 인스턴스 생성
+w3 = Web3(Web3.HTTPProvider(SEPOLIA_URL))
+
+# 지갑 주소 (개인키로부터)
+account = w3.eth.account.from_key(PRIVATE_KEY)
+
+# 컨트랙트 로드 (JSON 파일 경로에 맞게 변경)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+abi_path = os.path.abspath(os.path.join(BASE_DIR, "../../../WE-Ticket_BlockChain/contracts/WETicketNFT.sol"))
+
+with open(abi_path, "r") as abi_file:
+    contract_abi = json.load(abi_file)
+
+# 컨트랙트 인스턴스
+contract = w3.eth.contract(address=w3.toChecksumAddress(NFT_CONTRACT_ADDRESS), abi=contract_abi)
+
+
+def mint_ticket(to_address: str, token_uri: str):
+    """
+    NFT 티켓 minting 함수
+    :param to_address: NFT 받을 지갑 주소 (유저 주소)
+    :param token_uri: NFT 메타데이터 URI
+    :return: 트랜잭션 해시 (str)
+    """
+    try:
+        nonce = w3.eth.get_transaction_count(account.address)
+        txn = contract.functions.mint(to_address, token_uri).buildTransaction({
+            'chainId': 11155111,  # Sepolia 체인 ID
+            'gas': 300000,
+            'gasPrice': w3.toWei('20', 'gwei'),
+            'nonce': nonce,
+        })
+
+        signed_txn = w3.eth.account.sign_transaction(txn, private_key=PRIVATE_KEY)
+        tx_hash = w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+
+        receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
+        if receipt.status != 1:
+            raise Exception("Transaction failed")
+
+        return tx_hash.hex()
+    except Exception as e:
+        raise e
+
+
+def get_token_uri(token_id: int):
+    """
+    NFT 토큰 URI 조회 함수
+    :param token_id: 토큰 ID
+    :return: tokenURI (str)
+    """
+    try:
+        uri = contract.functions.tokenURI(token_id).call()
+        return uri
+    except Exception as e:
+        raise e
+
+
+def transfer_ticket(from_address: str, to_address: str, token_id: int):
+    """
+    NFT 토큰 전송 함수
+    :param from_address: 보내는 사람 주소 (내 지갑)
+    :param to_address: 받는 사람 주소
+    :param token_id: 토큰 아이디
+    :return: 트랜잭션 해시
+    """
+    try:
+        nonce = w3.eth.get_transaction_count(account.address)
+        txn = contract.functions.safeTransferFrom(from_address, to_address, token_id).buildTransaction({
+            'chainId': 11155111,
+            'gas': 300000,
+            'gasPrice': w3.toWei('20', 'gwei'),
+            'nonce': nonce,
+        })
+        signed_txn = w3.eth.account.sign_transaction(txn, private_key=PRIVATE_KEY)
+        tx_hash = w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+
+        receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
+        if receipt.status != 1:
+            raise Exception("Transaction failed")
+
+        return tx_hash.hex()
+    except Exception as e:
+        raise e
