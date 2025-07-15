@@ -146,8 +146,8 @@ class IdentityVerificationRecordView(views.APIView):
                         "name": openapi.Schema(type=openapi.TYPE_STRING),
                         "phone": openapi.Schema(type=openapi.TYPE_STRING),
                         "birthday": openapi.Schema(type=openapi.TYPE_STRING),
-                        "provider": openapi.Schema(type=openapi.TYPE_STRING),
                         "sex": openapi.Schema(type=openapi.TYPE_STRING),
+                        "provider": openapi.Schema(type=openapi.TYPE_STRING),
                     }                            
                 )
             },
@@ -159,8 +159,8 @@ class IdentityVerificationRecordView(views.APIView):
                                             "name": "홍길동",
                                             "phone": "010-0000-0000", 
                                             "birthday": "20021215",
-                                            "provider": "cokakao",
-                                            "sex": "M"
+                                            "sex": "M",
+                                            "provider": "cokakao"
                                         },
             }
         )
