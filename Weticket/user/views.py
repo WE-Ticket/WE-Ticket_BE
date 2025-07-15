@@ -123,7 +123,7 @@ class IdentityVerificationMethodView(views.APIView):
             {
                 'message': '본인인증 단계 조회 성공',
                 'user_id': user.user_id,
-                'identity_verification_method': user.identity_verification_method,
+                'verification_level': user.verification_level,
                 'last_verification_datetime': user.last_verification_datetime
                 
             },
