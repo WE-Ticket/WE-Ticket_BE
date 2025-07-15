@@ -194,8 +194,8 @@ class IdentityVerificationRecordView(views.APIView):
         user.full_name = verification_result['name']
         user.phone_number = verification_result['phone']
         # 선택 수집 정보
-        user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()
-        user.sex = verification_result['sex']
+        user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()  if verification_result['birthday'] else None
+        user.sex = verification_result['sex']  if verification_result['sex'] else None
         user.save()
         
         return Response(
