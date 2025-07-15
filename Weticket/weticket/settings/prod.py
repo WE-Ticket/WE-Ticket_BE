@@ -1,21 +1,22 @@
 import os
 from .base import *  # noqa
 
-DEBUG = False
-ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', '127.0.0.1').split(',')
-
+DEBUG = True
+ALLOWED_HOSTS=['13.236.171.188', '127.0.0.1', 'localhost']
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': os.getenv('DATABASE_NAME', 'we_ticket_db'),
-        'USER': os.getenv('DATABASE_USER', 'root'),
-        'PASSWORD': os.getenv('DATABASE_PASSWORD', 'mysql'),
-        'HOST': os.getenv('DATABASE_HOST', 'db'),
-        'PORT': os.getenv('DATABASE_PORT', '3306'),
-        "OPTIONS": {
-            "charset": "utf8mb4"
-        },
+        'NAME': 'we_ticket_db',
+        'USER': 'admin',
+        'PASSWORD': '1emdRkwl',
+        'HOST': 'we-ticket.cx20migs4fln.ap-southeast-2.rds.amazonaws.com',
+        'PORT': '3306',
+        'OPTIONS':{ 
+            'charset': 'utf8mb4'
+        }
     }
 }
-
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+SWAGGER_SETTINGS = {
+   'USE_SESSION_AUTH': False
+}
