@@ -169,9 +169,11 @@ class IdentityVerificationRecordView(views.APIView):
         user_id = request.data.get('user_id')
         verification_result = request.data.get('verification_result')
         
+        mobile_id_list = ["coidentitydocument", "comdl", "comnh", "comrc", "coresidence"]
+        
         user = get_object_or_404(User, user_id=user_id)
         method = verification_result['pid']
-        level = 'mobile_id' if method == "coidentitydocument" else 'general'
+        level = 'mobile_id' if method in mobile_id_list else 'general'
 
         #XXX: 일단은 인증 실패한 경우 고려X (2차 MVP에서 수정)
         
