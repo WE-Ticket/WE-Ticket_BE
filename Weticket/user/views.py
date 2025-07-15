@@ -161,7 +161,7 @@ class IdentityVerificationRecordView(views.APIView):
                                             "birthday": "20021215",
                                             "sex": "M",
                                             "provider": "cokakao"
-                                        },
+                                        }
             }
         )
     )
@@ -170,10 +170,10 @@ class IdentityVerificationRecordView(views.APIView):
         verification_result = request.data.get('verification_result')
         
         user = get_object_or_404(User, user_id=user_id)
-        method = verification_result['pid'] #TODO: pid인지 provider인지 모르겠음. 혜교언니한테 물어봐야
+        method = verification_result['pid']
         level = 'mobile_id' if method == "coidentitydocument" else 'general'
 
-        #XXX: 일단은 인증 실패한 경우 고려X. --> CX에서 본인인증 실패한 경우 input이 어떻게 달라지지?
+        #XXX: 일단은 인증 실패한 경우 고려X (2차 MVP에서 수정)
         
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
