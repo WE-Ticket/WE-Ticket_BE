@@ -18,6 +18,10 @@ class User(models.Model):
         # 향후 필요시 추가
         # ('marketing', '마케팅 수신 동의'),
     ]
+    SEX = [
+        ('F', '여성'),
+        ('M', '남성'),
+    ]
 
     AGREEMENT_TYPE_KEYS = [choice[0] for choice in AGREEMENT_TYPE_CHOICES]
 
@@ -29,10 +33,15 @@ class User(models.Model):
         choices=IDENTITY_VERIFICATION_LEVEL,
         default='none'
     )
-    last_verification_datetime = models.DateTimeField(null=True, blank=True)
+    # 필수 수집 정보
+    ci = models.CharField(max_length=100, null=True, blank=True)
     full_name = models.CharField(max_length=10, null=True, blank=True)
-    birth_date = models.DateField(null=True, blank=True)
     phone_number = models.CharField(max_length=20, null=True, blank=True)
+    last_verification_datetime = models.DateTimeField(null=True, blank=True)
+    # 선택 수집 정보
+    birth_date = models.DateField(null=True, blank=True)
+    sex = models.CharField(max_length=3, choices=SEX, null=True, blank=True)
+    
     push_notification_enabled = models.BooleanField(default=True)
     message_notification_enabled = models.BooleanField(default=True)
 

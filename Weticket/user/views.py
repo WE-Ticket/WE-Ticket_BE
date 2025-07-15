@@ -6,7 +6,7 @@ from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from .models import *
 from django.shortcuts import get_object_or_404
-
+from datetime import datetime
 
 term_type_keys = UserAgreement.get_term_type_keys()
 # Create your views here.
@@ -147,6 +147,7 @@ class IdentityVerificationRecordView(views.APIView):
                         "phone": openapi.Schema(type=openapi.TYPE_STRING),
                         "birthday": openapi.Schema(type=openapi.TYPE_STRING),
                         "provider": openapi.Schema(type=openapi.TYPE_STRING),
+                        "sex": openapi.Schema(type=openapi.TYPE_STRING),
                     }                            
                 )
             },
@@ -158,22 +159,51 @@ class IdentityVerificationRecordView(views.APIView):
                                             "name": "홍길동",
                                             "phone": "010-0000-0000", 
                                             "birthday": "20021215",
-                                            "provider": "cokakao"
+                                            "provider": "cokakao",
+                                            "sex": "M"
                                         },
             }
         )
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
+        verification_result = request.data.get('verification_result')
         
         user = get_object_or_404(User, user_id=user_id)
+        method = verification_result['pid'] #TODO: pid인지 provider인지 모르겠음. 혜교언니한테 물어봐야
+        level = 'mobile_id' if method == "coidentitydocument" else 'general'
+
+        #XXX: 일단은 인증 실패한 경우 고려X. --> CX에서 본인인증 실패한 경우 input이 어떻게 달라지지?
         
-        # TODO: DB에 저장 (암호화)
+        # 인증 시도 기록
+        attemp_record = UserVerificationAttempt.objects.create(
+            user_id = int(user_id), # 이미 int지만 API output에서도 string 말고 int로 인식되도록 형변환
+            verification_method = method,
+            prev_verification_level = user.verification_level,
+            new_verification_level = level,
+            is_successful = True
+        )
+        attemp_record.save()
+        
+        # 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
+        # 인증 상태, 시각 업데이트
+        user.verification_level = level
+        user.last_verification_datetime = timezone.now()
+        # 필수 수집 정보
+        user.ci = verification_result['ci']
+        user.full_name = verification_result['name']
+        user.phone_number = verification_result['phone']
+        # 선택 수집 정보
+        user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()
+        user.sex = verification_result['sex']
+        user.save()
         
         return Response(
             {
                 'message': '본인인증 결과 저장 성공',
                 'user_id': user.user_id,
+                'verification_method': method,
+                'verification_level': level,
             },
             status=status.HTTP_201_CREATED
         )
