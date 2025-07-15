@@ -3,10 +3,11 @@ from rest_framework import views, status
 from rest_framework.response import Response
 from .serializers import *
 from .models import *
+from user.models import User, UserVerificationAttempt
 from django.utils import timezone
 from django.db.models import Exists, OuterRef, F
 from rest_framework.pagination import PageNumberPagination
-from datetime import timedelta
+from datetime import timedelta, datetime
 import string
 import random
 from django.utils.dateparse import parse_date
@@ -473,3 +474,99 @@ class TransferTicketProcessView(views.APIView):
         serializer = TransferTicketProcessSerializer(transfer_ticket)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
+
+class IdentityVerificationRecordView(views.APIView):
+    """
+    추가VC인증 정보 저장
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "verification_result": openapi.Schema(type=openapi.TYPE_OBJECT, #TODO: serializer 이용해서 가독성 좋게 수정할 것
+                    properties={
+                        "ci": openapi.Schema(type=openapi.TYPE_STRING),
+                        "pid": openapi.Schema(type=openapi.TYPE_STRING),
+                        "name": openapi.Schema(type=openapi.TYPE_STRING),
+                        "phone": openapi.Schema(type=openapi.TYPE_STRING),
+                        "birthday": openapi.Schema(type=openapi.TYPE_STRING),
+                        "sex": openapi.Schema(type=openapi.TYPE_STRING),
+                        "provider": openapi.Schema(type=openapi.TYPE_STRING),
+                        "address": openapi.Schema(type=openapi.TYPE_STRING),
+                        "copy_id": openapi.Schema(type=openapi.TYPE_STRING),
+                        "biometric_hash": openapi.Schema(type=openapi.TYPE_STRING),
+                    }                            
+                )
+            },
+            required=["user_id", "verification_result"],
+            example={
+                "user_id":1,
+                "verification_result": {    "ci": "Suikef/4fkl32jk0skFGnlasWk…",
+                                            "pid": "cokakao",
+                                            "name": "홍길동",
+                                            "phone": "010-0000-0000", 
+                                            "birthday": "20021215",
+                                            "sex": "M",
+                                            "provider": "cokakao",
+                                            "address": "서울특별시 ㅇㅇ구 ㅇㅇ로 12",
+                                            "copy_id": "TODO: 예시 추후 수정",
+                                            "biometric_hash": "TODO: 예시 추후 수정"
+                                        }
+            }
+        )
+    )
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        verification_result = request.data.get('verification_result')
+        
+        user = get_object_or_404(User, user_id=user_id)
+        method = verification_result['pid']
+        level = 'mobile_id_totally'
+
+        #XXX: 일단은 인증 실패한 경우 고려X (2차 MVP에서 수정)
+        
+        # 인증 시도 기록
+        attemp_record = UserVerificationAttempt.objects.create(
+            user_id = int(user_id), # 이미 int지만 API output에서도 string 말고 int로 인식되도록 형변환
+            verification_method = method,
+            prev_verification_level = user.verification_level,
+            new_verification_level = level,
+            is_successful = True
+        )
+        attemp_record.save()
+        
+        # 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
+        # 인증 상태, 시각 업데이트
+        user.verification_level = level
+        user.last_verification_datetime = timezone.now()
+        # 필수 수집 정보
+        user.ci = verification_result['ci']
+        user.full_name = verification_result['name']
+        user.phone_number = verification_result['phone']
+        user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()
+        user.sex = verification_result['sex']
+        user.save()
+        
+        # 추가VC인증 기록
+        if TransferTracking.objects.filter(user__user_id=user_id).exists():
+            transfer_tracking = get_object_or_404(TransferTracking, user__user_id=user_id)
+            transfer_tracking.address = verification_result['address']
+            transfer_tracking.updated_at = timezone.now()
+            transfer_tracking.save()
+        else:
+            transfer_tracking = TransferTracking.objects.create(
+                user = user, # 이미 int지만 API output에서도 string 말고 int로 인식되도록 형변환
+                address = verification_result['address']
+            )
+            attemp_record.save()
+        
+        return Response(
+            {
+                'message': '추가VC인증 결과 저장 성공',
+                'user_id': user.user_id,
+                'verification_method': method,
+                'verification_level': level,
+            },
+            status=status.HTTP_201_CREATED
+        )
