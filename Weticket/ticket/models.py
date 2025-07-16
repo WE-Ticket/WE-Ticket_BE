@@ -34,13 +34,15 @@ class Ticket(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     
     is_disabled = models.BooleanField(default=False) # 예매 취소, 양도 완료 시 티켓 비활성화
-
+    cancel_request_datetime = models.DateTimeField(null=True, blank=True)
+    cancel_request_reason = models.CharField(max_length=100, null=True, blank=True)
 
     class Meta:
         db_table = 'tickets'
-        unique_together = (('performance_session', 'seat'),)
+        # unique_together = (('performance_session', 'seat'),) # 취소, 양도 완료된 티켓도 is_disabled=True로 여전히 남아있기 때문에 unique 제약조건 수정
         indexes = [
             models.Index(fields=['user'], name='idx_tickets_user'),
+            models.Index(fields=['user', 'is_disabled'], name='idx_tickets_user_disabled'), # 내 티켓 목록 페이지에서 필요
             models.Index(fields=['performance_session'], name='idx_tickets_perform_session'),
         ]
 
