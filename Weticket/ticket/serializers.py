@@ -79,7 +79,7 @@ class TicketCreateSerializer(serializers.Serializer):
         except Seat.DoesNotExist:
             raise serializers.ValidationError("Invalid seat_id for this session.")
 
-        if Ticket.objects.filter(performance_session=data['performance_session'], seat=seat).exists():
+        if Ticket.objects.filter(performance_session=data['performance_session'], seat=seat, is_disabled=False).exists():
             raise serializers.ValidationError("This seat is already reserved.")
 
         try:
