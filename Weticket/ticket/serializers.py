@@ -79,7 +79,7 @@ class TicketCreateSerializer(serializers.Serializer):
         except Seat.DoesNotExist:
             raise serializers.ValidationError("Invalid seat_id for this session.")
 
-        if Ticket.objects.filter(performance_session=data['performance_session'], seat=seat).exists():
+        if Ticket.objects.filter(performance_session=data['performance_session'], seat=seat, is_disabled=False).exists():
             raise serializers.ValidationError("This seat is already reserved.")
 
         try:
@@ -414,9 +414,11 @@ class PaymentHistorySerializer(serializers.ModelSerializer):
     
     # 결제정보: 환불
     def get_cancel_request_datetime(self, obj):
-        return "2025-07-02 00:00:00" if obj.type == 'cancel_ticket' else None
+        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=self.get_nft_ticket_id(obj))
+        return nft_ticket.cancel_request_datetime
     def get_cancel_request_reason(self, obj):
-        return "취소 사유" if obj.type == 'cancel_ticket' else None
+        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=self.get_nft_ticket_id(obj))
+        return nft_ticket.cancel_request_reason
     
     def get_refund_finish_datetime(self, obj):
         return "2025-07-02 00:00:00" if obj.type in ['cancel_ticket', 'sell_transfer_ticket'] and obj.status == 'completed' else None
