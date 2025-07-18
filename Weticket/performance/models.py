@@ -31,8 +31,9 @@ class Performance(models.Model):
     venue_name = models.CharField(max_length=150)
     venue_location = models.CharField(max_length=300)
 
-    main_image = models.TextField(null=True, blank=True)
-    detail_image = models.TextField(null=True, blank=True)
+    main_image = models.URLField(blank=True, null=True)
+    detail_image = models.URLField(blank=True, null=True)
+
 
     performer = models.ForeignKey(
         'Performer',
@@ -57,6 +58,13 @@ class Performance(models.Model):
             reservation_status='available'
         ).count()
         return available_count == 0
+    
+    def save(self, *args, **kwargs):
+        if isinstance(self.main_image, bytes):
+            self.main_image = self.main_image.decode('utf-8')
+        if isinstance(self.detail_image, bytes):
+            self.detail_image = self.detail_image.decode('utf-8')
+        super().save(*args, **kwargs)
 
     class Meta:
         db_table = 'performances'

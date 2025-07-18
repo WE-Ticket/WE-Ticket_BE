@@ -9,60 +9,81 @@ from django.shortcuts import get_object_or_404
 from datetime import datetime
 
 term_type_keys = UserAgreement.get_term_type_keys()
+
+class CheckLoginIdDuplicateView(views.APIView):
+
+    @swagger_auto_schema(
+        manual_parameters=[
+            openapi.Parameter(
+                'login_id',
+                openapi.IN_QUERY,
+                description="중복 확인할 아이디",
+                type=openapi.TYPE_STRING,
+                required=True
+            )
+        ],
+        responses={200: openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                'is_duplicate': openapi.Schema(type=openapi.TYPE_BOOLEAN, description='중복 여부'),
+            }
+        ),
+        400: 'login_id 파라미터 누락 에러'
+        }
+    )
+    def get(self, request, format=None):
+        login_id = request.query_params.get('login_id', None)
+        if login_id is None:
+            return Response({"error": "login_id 파라미터가 필요합니다."}, status=status.HTTP_400_BAD_REQUEST)
+
+        is_duplicate = User.objects.filter(login_id=login_id).exists()
+        return Response({"is_duplicate": is_duplicate}, status=status.HTTP_200_OK)
 # Create your views here.
 class SignUpView(views.APIView):
 
     @swagger_auto_schema(
-        request_body=openapi.Schema(
-            type=openapi.TYPE_OBJECT,
-            properties={
-                "full_name": openapi.Schema(type=openapi.TYPE_STRING),
-                "login_id": openapi.Schema(type=openapi.TYPE_STRING),
-                "phone_number": openapi.Schema(type=openapi.TYPE_STRING),
-                "login_password": openapi.Schema(type=openapi.TYPE_STRING),
-                "agreements": openapi.Schema(
-                    type=openapi.TYPE_ARRAY,
-                    items=openapi.Schema(
-                        type=openapi.TYPE_OBJECT,
-                        properties={
-                            "termType": openapi.Schema(
-                                type=openapi.TYPE_STRING,
-                                enum=term_type_keys
-                            ),
-                            "agreed": openapi.Schema(type=openapi.TYPE_BOOLEAN),
-                            "agreedAt": openapi.Schema(type=openapi.TYPE_STRING, format="date"),
-                        },
-                        required=["termType", "agreed", "agreedAt"]
-                    )
-                )
-            },
-            required=["full_name", "login_id", "phone_number", "login_password", "agreements"],
-            example={
-                "full_name": "홍길동",
-                "login_id": "gildong123",
-                "phone_number": "01012345678",
-                "login_password": "1234",
-                "agreements": [
-                    {
-                        "termType": "SERVICE_TERMS",
-                        "agreed": True,
-                        "agreedAt": "2025-07-10"
+    request_body=openapi.Schema(
+        type=openapi.TYPE_OBJECT,
+        properties={
+            "full_name": openapi.Schema(type=openapi.TYPE_STRING),
+            "login_id": openapi.Schema(type=openapi.TYPE_STRING),
+            "phone_number": openapi.Schema(type=openapi.TYPE_STRING),
+            "login_password": openapi.Schema(type=openapi.TYPE_STRING),
+            "agreements": openapi.Schema(
+                type=openapi.TYPE_ARRAY,
+                items=openapi.Schema(
+                    type=openapi.TYPE_OBJECT,
+                    properties={
+                        "termType": openapi.Schema(type=openapi.TYPE_STRING),  # enum 삭제
+                        "agreed": openapi.Schema(type=openapi.TYPE_BOOLEAN),
+                        "agreedAt": openapi.Schema(type=openapi.TYPE_STRING, format="date"),
                     },
-                    {
-                        "termType": "PRIVACY_POLICY",
-                        "agreed": True,
-                        "agreedAt": "2025-07-10"
-                    }
-                ]
-            }
-        )
+                    required=["termType", "agreed", "agreedAt"]
+                )
+            )
+        },
+        required=["full_name", "login_id", "phone_number", "login_password", "agreements"],
     )
+)
     def post(self, request):
         serializer = SignUpSerializer(data=request.data)
         if serializer.is_valid():
             serializer.save()
             return Response({"message": "회원가입 완료"}, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        error_messages = []
+        for field, errors in serializer.errors.items():
+            if isinstance(errors, (list, tuple)):
+                error_messages.extend(errors)
+            elif isinstance(errors, dict):
+                for sub_errors in errors.values():
+                    error_messages.extend(sub_errors)
+        if not error_messages:
+            error_messages = [str(serializer.errors)]
+
+        return Response(
+            {"err_msg": error_messages[0]},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
 class LoginView(views.APIView):
 
@@ -70,12 +91,17 @@ class LoginView(views.APIView):
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         if serializer.is_valid():
-            user = User.objects.get(login_id=serializer.validated_data['login_id'])
+            user = serializer.user
             return Response({
                 "message": "로그인 성공",
                 "user_id": user.user_id,
+                "login_id": user.login_id,
+                "full_name": user.full_name,
+                "verification_level": user.verification_level
             }, status=status.HTTP_200_OK)
+
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
 
 class MyPageView(views.APIView):
     """

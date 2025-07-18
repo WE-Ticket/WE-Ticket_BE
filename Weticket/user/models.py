@@ -12,18 +12,10 @@ IDENTITY_VERIFICATION_LEVEL = [
 
 # 사용자
 class User(models.Model):
-    AGREEMENT_TYPE_CHOICES = [
-        ('terms_of_service', '이용약관'),
-        ('privacy_policy', '개인정보처리방침'),
-        # 향후 필요시 추가
-        # ('marketing', '마케팅 수신 동의'),
-    ]
     SEX = [
         ('F', '여성'),
         ('M', '남성'),
     ]
-
-    AGREEMENT_TYPE_KEYS = [choice[0] for choice in AGREEMENT_TYPE_CHOICES]
 
     user_id = models.AutoField(primary_key=True, db_column='user_id')
     login_id = models.CharField(max_length=50, unique=True)
@@ -33,6 +25,7 @@ class User(models.Model):
         choices=IDENTITY_VERIFICATION_LEVEL,
         default='none'
     )
+    term_type = models.CharField(max_length=50, null=True, blank=True) # 수정
     # 필수 수집 정보
     ci = models.CharField(max_length=100, null=True, blank=True)
     full_name = models.CharField(max_length=10, null=True, blank=True)

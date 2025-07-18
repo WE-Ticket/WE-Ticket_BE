@@ -6,10 +6,10 @@ from ticket.models import *
 TERM_TYPE_CHOICES = UserAgreement.TERM_TYPE_CHOICES
 TERM_TYPE_KEYS = [choice[0] for choice in TERM_TYPE_CHOICES]
 
-class UserAgreementSerializer(serializers.Serializer):
-    termType = serializers.ChoiceField(choices=TERM_TYPE_CHOICES)
-    agreed = serializers.BooleanField()
-    agreedAt = serializers.DateField()
+class UserAgreementSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserAgreement
+        fields = ['term_type', 'agreed', 'agreed_at']
 
 class SignUpSerializer(serializers.ModelSerializer):
     agreements = UserAgreementSerializer(many=True)
@@ -60,7 +60,9 @@ class LoginSerializer(serializers.Serializer):
         if user.login_password != data['login_password']:
             raise serializers.ValidationError("비밀번호가 일치하지 않습니다.")
 
+        self.user = user
         return data
+
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:

@@ -18,6 +18,7 @@ app_name = 'user'
 urlpatterns = [
    path('signup/', SignUpView.as_view(), name='signup'),
    path('login/', LoginView.as_view(), name='login'),
+   path('check-login-id/', CheckLoginIdDuplicateView.as_view(), name='check-login-id'),
    
    path('my-page/', MyPageView.as_view(), name='my-page'),
    
