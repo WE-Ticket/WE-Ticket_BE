@@ -29,6 +29,10 @@ urlpatterns = [
 
     path('identity-verification-record/', IdentityVerificationRecordView.as_view(), name='identity-verification-record'),
 
+    path('transfer-ticket-register/', TransferTicketRegisterView.as_view(), name='transfer-ticket-register'),
+    path('transfer-ticket-cancel/', TransferTicketCancelView.as_view(), name='transfer-ticket-cancel'),
+    path('transfer-ticket-toggle-public/', TransferTicketTogglePublicView.as_view(), name='transfer-ticket-toggle-public'),
+    
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
 
