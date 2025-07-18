@@ -73,18 +73,17 @@ class TransferTicketList(views.APIView):
     
 class TransferTicketDetailView(views.APIView):
     """
-    공개 티켓 세부 정보 조회
+    티켓 세부 정보 조회 (공개/비공개 모두)
     """
     def get(self, request, transfer_ticket_id, format=None):
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
         
-        # 양도 티켓이 있지만, 비공개 티켓이거나 양도 불가능하면 403_FORBIDDEN 반환
-        if not transfer_ticket.is_public_transfer or transfer_ticket.transfer_status != 'pending':
+        # 양도 가능한 상태가 아니면 403_FORBIDDEN 반환
+        if transfer_ticket.transfer_status != 'pending':
             return Response(
                 {
-                    'error': 'Transfer not available ' + ('(private)' if not transfer_ticket.is_public_transfer else '(status is not pending)'),
-                    'is_public_transfer': transfer_ticket.is_public_transfer,
-                    'transfer_status': transfer_ticket.transfer_status if transfer_ticket.is_public_transfer else '' # 혹시 몰라서 비공개 티켓은 status 노출 안 되게
+                    'error': 'Transfer not available (status is not pending)',
+                    'transfer_status': transfer_ticket.transfer_status
                 },
                 status=status.HTTP_403_FORBIDDEN
             )
@@ -94,9 +93,9 @@ class TransferTicketDetailView(views.APIView):
         
         return Response(data, status=status.HTTP_200_OK)
 
-class PrivateTransferTicketDetailView(views.APIView):
+class PrivateTransferTicketLookupView(views.APIView):
     """
-    고유번호로 비공개 티켓 세부 정보 조회
+    고유번호로 비공개 양도 id 조회
     """
     @swagger_auto_schema(
         request_body=openapi.Schema(
@@ -137,13 +136,9 @@ class PrivateTransferTicketDetailView(views.APIView):
                 },
                 status=status.HTTP_410_GONE
             )
-            
-        serializer = TransferTicketDetailSerializer(transfer_ticket)
-        data = serializer.data
-        data['code_created_datetime'] = created_datetime
-        data['code_expiry_datetime'] = expiry_datetime
         
-        return Response(data, status=status.HTTP_200_OK)
+        # 정상적으로 조회 (transfer_ticket_id 반환)
+        return Response({"transfer_ticket_id": transfer_ticket.transfer_ticket_id}, status=status.HTTP_200_OK)
     
 class TransferTicketUniqueCodeLookupView(views.APIView):
     """

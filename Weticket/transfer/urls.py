@@ -19,7 +19,7 @@ urlpatterns = [
     path('ticket-list/', TransferTicketList.as_view(), name='public-transfer-ticket-list'),
     path('ticket-detail/<int:transfer_ticket_id>/', TransferTicketDetailView.as_view(), name='public-transfer-ticket-detail'),
    
-    path('private-ticket-detail/', PrivateTransferTicketDetailView.as_view(), name='private-transfer-ticket-detail'),
+    path('private-ticket-lookup/', PrivateTransferTicketLookupView.as_view(), name='private-transfer-ticket-lookup'),
     
     path('unique-code-lookup/', TransferTicketUniqueCodeLookupView.as_view(), name='unique-code-lookup'),
     path('unique-code-regeneration/', TransferTicketUniqueCodeRegeneratorView.as_view(), name='unique-code-regeneration'),
