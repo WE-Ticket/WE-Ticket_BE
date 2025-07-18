@@ -26,6 +26,7 @@ class TransferTicket(models.Model):
         ('in_progress', 'in_progress'),
         ('completed', 'completed'),
         ('cancelled', 'cancelled'),
+        ('expired', 'expired'), # 만료 (거래X지만 공연일 지남)
     ]
     transfer_ticket_id = models.AutoField(primary_key=True, db_column='transfer_ticket_id')
     nft_ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE)
