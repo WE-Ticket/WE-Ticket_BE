@@ -39,7 +39,7 @@ class AvailablePerformanceList(views.APIView):
             has_available=True
         ).order_by('start_date')[:5]
 
-        serializer = PerformanceSerializer(performances, many=True)
+        serializer = AvailablePerformanceSerializer(performances, many=True)
         return Response(serializer.data)
     
 class PerformanceListPagination(PageNumberPagination):
@@ -58,17 +58,9 @@ class PerformanceList(views.APIView):
         genre = request.query_params.get('genre', None)
         now = timezone.now()
 
-        has_available_seats = Seat.objects.filter(
-            seat_pricing__performance=OuterRef('pk'),
-            reservation_status='available'
-        )
-
         queryset = Performance.objects.annotate(
-            is_available=Exists(has_available_seats)
         ).filter(
-            ticket_open_datetime__lte=now,
             end_date__gte=now.date(),
-            is_available=True
         ).order_by('start_date')
 
         if genre:

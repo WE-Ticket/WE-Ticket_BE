@@ -21,16 +21,23 @@ class HotPerformanceSerializer(serializers.ModelSerializer):
         ]
 
 class AvailablePerformanceSerializer(serializers.ModelSerializer):
+    performer_name = serializers.SerializerMethodField()
     class Meta:
         model = Performance
         fields = [
             'performance_id',
-            'main_image'
+            'main_image',
             'title',
             'start_date',
             'end_date',
             'venue_name',
+            'performer_id',
+            'performer_name'
         ]
+
+    def get_performer_name(self, obj):
+        return obj.performer.performer_name if obj.performer else None
+
 
 class PerformanceListItemSerializer(serializers.ModelSerializer):
     min_price = serializers.SerializerMethodField()
@@ -53,6 +60,7 @@ class PerformanceListItemSerializer(serializers.ModelSerializer):
             'tags',
             'is_ticket_open',
             'is_sold_out',
+            'ticket_open_datetime',
         ]
 
     def get_min_price(self, obj):
@@ -73,6 +81,7 @@ class PerformanceDetailSerializer(serializers.ModelSerializer):
     performer_name = serializers.SerializerMethodField()
     is_ticket_open = serializers.SerializerMethodField()
     is_sold_out = serializers.SerializerMethodField()
+    sessions = serializers.SerializerMethodField()
 
     class Meta:
         model = Performance
@@ -85,12 +94,16 @@ class PerformanceDetailSerializer(serializers.ModelSerializer):
             'start_date',
             'end_date',
             'venue_name',
+            'venue_location',
             'min_price',
+            'age_rating',
             'genre',
             'tags',
             'detail_image',
             'is_ticket_open',
-            'is_sold_out'
+            'is_sold_out',
+            'ticket_open_datetime',
+            'sessions',
         ]
 
     def get_min_price(self, obj):
@@ -109,3 +122,7 @@ class PerformanceDetailSerializer(serializers.ModelSerializer):
             seat_pricing__performance=obj,
             reservation_status='available'
         ).exists()
+    
+    def get_sessions(self, obj):
+        sessions = PerformanceSession.objects.filter(performance=obj).order_by('session_datetime')
+        return [session.session_datetime.isoformat() for session in sessions]
