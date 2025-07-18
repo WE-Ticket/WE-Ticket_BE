@@ -22,6 +22,8 @@ class TransferTicketListItemSerializer(serializers.ModelSerializer):
     session_datetime = serializers.SerializerMethodField()
     venue_name = serializers.SerializerMethodField()
     seat_number = serializers.SerializerMethodField()
+    seat_zone = serializers.SerializerMethodField()
+    seat_grade = serializers.SerializerMethodField()
     
     class Meta:
         model = TransferTicket
@@ -33,7 +35,9 @@ class TransferTicketListItemSerializer(serializers.ModelSerializer):
             'performer_name', # 공연자 이름
             'session_datetime', # 공연 일시
             'venue_name', # 공연장 이름
-            'seat_number', # 좌석 정보 (구역, 열, 번호)
+            'seat_number', # 좌석 정보 (열, 번호)
+            'seat_zone', # 좌석 정보 (구역)
+            'seat_grade', # 좌석 등급
             'transfer_ticket_price', # 양도 가격
             'created_datetime', # 양도 등록 일시
         ]
@@ -66,6 +70,14 @@ class TransferTicketListItemSerializer(serializers.ModelSerializer):
         seat = obj.nft_ticket.seat
         return seat.seat_number
     
+    def get_seat_zone(self, obj):
+        seat = obj.nft_ticket.seat
+        return seat.seat_zone
+
+    def get_seat_grade(self, obj):
+        seat = obj.nft_ticket.seat
+        return seat.seat_pricing.seat_grade
+    
 class TransferTicketDetailSerializer(serializers.ModelSerializer):
     performance_id = serializers.SerializerMethodField()
     performance_main_image = serializers.SerializerMethodField()
@@ -75,6 +87,7 @@ class TransferTicketDetailSerializer(serializers.ModelSerializer):
     venue_name = serializers.SerializerMethodField()
     venue_location = serializers.SerializerMethodField()
     seat_number = serializers.SerializerMethodField()
+    seat_zone = serializers.SerializerMethodField()
     seat_grade = serializers.SerializerMethodField()
     seat_price = serializers.SerializerMethodField()
     transfer_buyer_fee = serializers.SerializerMethodField()
@@ -91,7 +104,8 @@ class TransferTicketDetailSerializer(serializers.ModelSerializer):
             'session_datetime', # 공연 일시
             'venue_name', # 공연장 이름
             'venue_location', # 공연장 위치
-            'seat_number', # 좌석 정보 (구역, 열, 번호)
+            'seat_number', # 좌석 정보 (열, 번호)
+            'seat_zone', # 좌석 정보 (구역)
             'seat_grade', # 좌석 등급
             'seat_price', # 원래 가격
             'transfer_ticket_price', # 양도 가격
@@ -132,6 +146,10 @@ class TransferTicketDetailSerializer(serializers.ModelSerializer):
         seat = obj.nft_ticket.seat
         return seat.seat_number
 
+    def get_seat_zone(self, obj):
+        seat = obj.nft_ticket.seat
+        return seat.seat_zone
+    
     def get_seat_grade(self, obj):
         seat = obj.nft_ticket.seat
         return seat.seat_pricing.seat_grade
@@ -170,6 +188,7 @@ class MyRegisteredTransferTicketSerializer(serializers.ModelSerializer):
     venue_name = serializers.SerializerMethodField()
     venue_location = serializers.SerializerMethodField()
     seat_number = serializers.SerializerMethodField()
+    seat_zone = serializers.SerializerMethodField()
     seat_grade = serializers.SerializerMethodField()
     seat_price = serializers.SerializerMethodField()
     transfer_seller_fee = serializers.SerializerMethodField()
@@ -185,7 +204,8 @@ class MyRegisteredTransferTicketSerializer(serializers.ModelSerializer):
             'session_datetime', # 공연 일시
             'venue_name', # 공연장 이름
             'venue_location', # 공연장 위치
-            'seat_number', # 좌석 정보 (구역, 열, 번호)
+            'seat_number', # 좌석 정보 (열, 번호)
+            'seat_zone', # 좌석 정보 (구역)
             'seat_grade', # 좌석 등급
             'seat_price', # 원래 가격
             'transfer_ticket_price', # 양도 가격
@@ -228,6 +248,10 @@ class MyRegisteredTransferTicketSerializer(serializers.ModelSerializer):
         seat = obj.nft_ticket.seat
         return seat.seat_number
 
+    def get_seat_zone(self, obj):
+        seat = obj.nft_ticket.seat
+        return seat.seat_zone
+    
     def get_seat_grade(self, obj):
         seat = obj.nft_ticket.seat
         return seat.seat_pricing.seat_grade
@@ -248,6 +272,7 @@ class MyTransferableTicketSerializer(serializers.ModelSerializer):
     venue_name = serializers.SerializerMethodField()
     venue_location = serializers.SerializerMethodField()
     seat_number = serializers.SerializerMethodField()
+    seat_zone = serializers.SerializerMethodField()
     seat_grade = serializers.SerializerMethodField()
     seat_price = serializers.SerializerMethodField()
     
@@ -265,7 +290,8 @@ class MyTransferableTicketSerializer(serializers.ModelSerializer):
             'session_datetime', # 공연 일시
             'venue_name', # 공연장 이름
             'venue_location', # 공연장 위치
-            'seat_number', # 좌석 정보 (구역, 열, 번호)
+            'seat_number', # 좌석 정보 (열, 번호)
+            'seat_zone', # 좌석 정보 (구역)
             'seat_grade', # 좌석 등급
             'seat_price', # 원래 가격
             
@@ -304,6 +330,10 @@ class MyTransferableTicketSerializer(serializers.ModelSerializer):
         seat = obj.seat
         return seat.seat_number
 
+    def get_seat_zone(self, obj):
+        seat = obj.seat
+        return seat.seat_zone
+    
     def get_seat_grade(self, obj):
         seat = obj.seat
         return seat.seat_pricing.seat_grade
