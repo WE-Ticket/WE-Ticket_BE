@@ -73,18 +73,17 @@ class TransferTicketList(views.APIView):
     
 class TransferTicketDetailView(views.APIView):
     """
-    공개 티켓 세부 정보 조회
+    티켓 세부 정보 조회 (공개/비공개 모두)
     """
     def get(self, request, transfer_ticket_id, format=None):
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
         
-        # 양도 티켓이 있지만, 비공개 티켓이거나 양도 불가능하면 403_FORBIDDEN 반환
-        if not transfer_ticket.is_public_transfer or transfer_ticket.transfer_status != 'pending':
+        # 양도 가능한 상태가 아니면 403_FORBIDDEN 반환
+        if transfer_ticket.transfer_status != 'pending':
             return Response(
                 {
-                    'error': 'Transfer not available ' + ('(private)' if not transfer_ticket.is_public_transfer else '(status is not pending)'),
-                    'is_public_transfer': transfer_ticket.is_public_transfer,
-                    'transfer_status': transfer_ticket.transfer_status if transfer_ticket.is_public_transfer else '' # 혹시 몰라서 비공개 티켓은 status 노출 안 되게
+                    'error': 'Transfer not available (status is not pending)',
+                    'transfer_status': transfer_ticket.transfer_status
                 },
                 status=status.HTTP_403_FORBIDDEN
             )
@@ -94,9 +93,9 @@ class TransferTicketDetailView(views.APIView):
         
         return Response(data, status=status.HTTP_200_OK)
 
-class PrivateTransferTicketDetailView(views.APIView):
+class PrivateTransferTicketLookupView(views.APIView):
     """
-    고유번호로 비공개 티켓 세부 정보 조회
+    고유번호로 비공개 양도 id 조회
     """
     @swagger_auto_schema(
         request_body=openapi.Schema(
@@ -137,13 +136,9 @@ class PrivateTransferTicketDetailView(views.APIView):
                 },
                 status=status.HTTP_410_GONE
             )
-            
-        serializer = TransferTicketDetailSerializer(transfer_ticket)
-        data = serializer.data
-        data['code_created_datetime'] = created_datetime
-        data['code_expiry_datetime'] = expiry_datetime
         
-        return Response(data, status=status.HTTP_200_OK)
+        # 정상적으로 조회 (transfer_ticket_id 반환)
+        return Response({"transfer_ticket_id": transfer_ticket.transfer_ticket_id}, status=status.HTTP_200_OK)
     
 class TransferTicketUniqueCodeLookupView(views.APIView):
     """
@@ -314,22 +309,21 @@ class TransferTicketRegisterView(views.APIView):
         if not transfer_ticket_price: # 양도 가격 입력X면 정가로 세팅
             transfer_ticket_price = nft_ticket.seat.seat_pricing.price
         
-        # TODO: 추가VC인증
-        
-        # XXX: 양도 등록된 적이 있으면 (취소했다 재등록) --> 추후 고려
-        # if TransferTicket.objects.filter(nft_ticket = nft_ticket_id).exists():
-        #     existing_transfer_ticket = TransferTicket.objects.get(nft_ticket = nft_ticket_id)
-        #     if existing_transfer_ticket.transfer_status == 'cancelled':
-        #         existing_transfer_ticket.is_public_transfer = is_public_transfer
-        #         existing_transfer_ticket.transfer_ticket_price == transfer_ticket_price
-        #         existing_transfer_ticket.transfer_status = 'pending'
-        
-        transfer_ticket = TransferTicket.objects.create(
-            nft_ticket = nft_ticket,
-            is_public_transfer = is_public_transfer,
-            transfer_ticket_price = transfer_ticket_price
-        )
-        transfer_ticket.save()
+        # 양도 등록된 적이 있으면 (취소했다 재등록)
+        if TransferTicket.objects.filter(nft_ticket = nft_ticket_id).exists():
+            transfer_ticket = TransferTicket.objects.get(nft_ticket = nft_ticket_id)
+            if transfer_ticket.transfer_status == 'cancelled':
+                transfer_ticket.transfer_status = 'pending'
+                transfer_ticket.is_public_transfer = is_public_transfer
+                transfer_ticket.transfer_ticket_price = transfer_ticket_price
+                transfer_ticket.save()
+        else:
+            transfer_ticket = TransferTicket.objects.create(
+                nft_ticket = nft_ticket,
+                is_public_transfer = is_public_transfer,
+                transfer_ticket_price = transfer_ticket_price
+            )
+            transfer_ticket.save()
         
         serializer = TransferTicketRegisterSerializer(transfer_ticket)
         data = serializer.data
