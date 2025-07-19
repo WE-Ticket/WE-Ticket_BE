@@ -28,7 +28,7 @@ with open(abi_path, "r") as abi_file:
 contract = w3.eth.contract(address=w3.to_checksum_address(NFT_CONTRACT_ADDRESS), abi=contract_abi)
 
 
-def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts, auth_level_int, public_key, auth_timestamp_ts):
+def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts, auth_level, public_key, auth_timestamp_ts):
     """
     NFT 티켓 minting 함수
     :param to_address: NFT 받을 지갑 주소 (유저 주소)
@@ -39,7 +39,7 @@ def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts
         nonce = w3.eth.get_transaction_count(account.address)
         txn = contract.functions.mintTicket(
             did, performance_id, session_id, seat_number,
-            price, datetime_ts, auth_level_int,
+            price, datetime_ts, auth_level,
             public_key, auth_timestamp_ts
         ).build_transaction({
             'nonce': nonce,
