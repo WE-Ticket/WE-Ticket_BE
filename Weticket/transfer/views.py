@@ -309,21 +309,24 @@ class TransferTicketRegisterView(views.APIView):
         if not transfer_ticket_price: # 양도 가격 입력X면 정가로 세팅
             transfer_ticket_price = nft_ticket.seat.seat_pricing.price
         
-        # 양도 등록된 적이 있으면 (취소했다 재등록)
-        if TransferTicket.objects.filter(nft_ticket = nft_ticket_id).exists():
+        if TransferTicket.objects.filter(nft_ticket = nft_ticket_id).exists(): # 양도 등록된 적이 있으면 (취소했다 재등록)
             transfer_ticket = TransferTicket.objects.get(nft_ticket = nft_ticket_id)
             if transfer_ticket.transfer_status == 'cancelled':
                 transfer_ticket.transfer_status = 'pending'
                 transfer_ticket.is_public_transfer = is_public_transfer
                 transfer_ticket.transfer_ticket_price = transfer_ticket_price
                 transfer_ticket.save()
-        else:
+        else: # 양도 등록된 적 없으면
             transfer_ticket = TransferTicket.objects.create(
                 nft_ticket = nft_ticket,
                 is_public_transfer = is_public_transfer,
                 transfer_ticket_price = transfer_ticket_price
             )
             transfer_ticket.save()
+        
+        # 티켓 상태도 변경
+        nft_ticket.ticket_status = 'transferring'
+        nft_ticket.save()
         
         serializer = TransferTicketRegisterSerializer(transfer_ticket)
         data = serializer.data
@@ -368,6 +371,10 @@ class TransferTicketCancelView(views.APIView):
         # 양도 취소 후 200_OK 반환
         transfer_ticket.transfer_status = 'cancelled'
         transfer_ticket.save()
+        
+        nft_ticket = transfer_ticket.nft_ticket
+        nft_ticket.ticket_status = 'pending'
+        nft_ticket.save()
         
         return Response(
             {

@@ -146,6 +146,7 @@ class TicketDetailSerializer(serializers.ModelSerializer):
     venue_name = serializers.SerializerMethodField()
     venue_location = serializers.SerializerMethodField()
     seat_number = serializers.SerializerMethodField()
+    seat_zone = serializers.SerializerMethodField()
     seat_grade = serializers.SerializerMethodField()
     seat_price = serializers.SerializerMethodField()
     
@@ -162,9 +163,11 @@ class TicketDetailSerializer(serializers.ModelSerializer):
             'session_datetime', # 공연 일시
             'venue_name', # 공연장 이름
             'venue_location', # 공연장 위치
-            'seat_number', # 좌석 정보 (구역, 열, 번호)
+            'seat_number', # 좌석 정보 (열, 번호)
+            'seat_zone', # 좌석 정보 (구역)
             'seat_grade', # 좌석 등급
             'seat_price', # 원래 가격
+            'ticket_status',
             'created_at', # 티켓 발행 일시 #XXX: 양도 이행 구현 후 created_at 필드가 발행일시 의미하는 게 맞는지 점검
             'transfer_history', # 소유권 이력 #TODO: 블록체인에 기록된 거 불러오기
         ]
@@ -200,6 +203,10 @@ class TicketDetailSerializer(serializers.ModelSerializer):
     def get_seat_number(self, obj):
         seat = obj.seat
         return seat.seat_number
+    
+    def get_seat_zone(self, obj):
+        seat = obj.seat
+        return seat.seat_zone
 
     def get_seat_grade(self, obj):
         seat = obj.seat
@@ -220,8 +227,9 @@ class OwnedTicketListSerializer(serializers.ModelSerializer):
     session_datetime = serializers.SerializerMethodField()
     venue_name = serializers.SerializerMethodField()
     seat_number = serializers.SerializerMethodField()
+    seat_zone = serializers.SerializerMethodField()
+    seat_grade = serializers.SerializerMethodField()
     
-    owned_ticket_state = serializers.SerializerMethodField()
     transfer_ticket_id = serializers.SerializerMethodField()
     
     class Meta:
@@ -234,8 +242,11 @@ class OwnedTicketListSerializer(serializers.ModelSerializer):
             'performer_name', # 공연자 이름
             'session_datetime', # 공연 일시
             'venue_name', # 공연장 이름
-            'seat_number', # 좌석 정보 (구역, 열, 번호)
-            'owned_ticket_state', # 상태 (입장 예정 / 양도 중 / 사용 완료)
+            'seat_number', # 좌석 정보 (열, 번호)
+            'seat_zone', # 좌석 정보 (구역)
+            'seat_grade', # 좌석 등급
+            'ticket_status', # 상태 (입장 예정 / 양도 중 / 사용 완료 / 만료)
+            'complete_datetime', # (사용 완료면) 입장 시각
             'transfer_ticket_id', # (양도 중이면) 양도 티켓 id
         ]
     
@@ -267,8 +278,13 @@ class OwnedTicketListSerializer(serializers.ModelSerializer):
         seat = obj.seat
         return seat.seat_number
     
-    def get_owned_ticket_state(self, obj):
-        return obj.owned_ticket_state
+    def get_seat_zone(self, obj):
+        seat = obj.seat
+        return seat.seat_zone
+            
+    def get_seat_grade(self, obj):
+        seat = obj.seat
+        return seat.seat_pricing.seat_grade
     
     def get_transfer_ticket_id(self, obj):
         return obj.transfer_ticket_id
