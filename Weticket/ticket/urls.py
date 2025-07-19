@@ -26,9 +26,11 @@ urlpatterns = [
    ),
    path('create/', TicketCreateView.as_view(), name='ticket-create'),
    path('mint-callback/', TicketMintCallbackView.as_view()),
-   
-   path('my-page/owned-ticket-list/', TicketOwnedListView.as_view(), name='my-owned-ticket-list'),
-   path('my-page/touched-ticket-list/', TicketTouchedListView.as_view(), name='my-touched-ticket-list'),
+
+   path('cancel/', TicketCancelView.as_view(), name='ticket-cancel'),
+
+   path('my-page/owned-ticket-list/', OwnedTicketListView.as_view(), name='my-owned-ticket-list'),
+   path('my-page/payment-history/', PaymentHistoryView.as_view(), name='my-payment-history'),
    
    path('my-ticket-detail/', TicketDetailView.as_view(), name='my-ticket-detail'),
    
