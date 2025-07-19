@@ -23,13 +23,24 @@ class Ticket(models.Model):
     ('issued', '발행 완료'),
     ('failed', '발행 실패'),
     ]
-
     nft_status = models.CharField(
         max_length=20,
         choices=NFT_STATUS_CHOICES,
         default='pending',
     )
 
+    TICKET_STATUS_CHOICES = [
+        ('pending', '입장 예정'),
+        ('transferring', '양도 중'),
+        ('completed', '사용 완료'),
+        ('expired', '만료'), # 만료 (사용X지만 공연일 지남)
+    ]
+    ticket_status = models.CharField(
+        max_length=20,
+        choices=TICKET_STATUS_CHOICES,
+        default='pending',
+    )
+    
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     

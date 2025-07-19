@@ -230,19 +230,19 @@ class OwnedTicketListView(views.APIView):
             type=openapi.TYPE_OBJECT,
             properties={
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
-                "oned_ticket_state": openapi.Schema(
+                "ticket_status": openapi.Schema(
                     type=openapi.TYPE_STRING,
-                    enum=['pending', 'transferring', 'completed'],
-                    description="티켓 상태 (pending: 입장 예정, transferring: 양도 중, completed: 사용 완료)"
+                    enum=['pending', 'transferring', 'completed', 'expired'],
+                    description="티켓 상태 (pending: 입장 예정, transferring: 양도 중, completed: 사용 완료, expired: 만료)"
                 ),
             },
             required=["user_id"],
-            example={"user_id":1, "owned_ticket_state":"pending"}
+            example={"user_id":1, "ticket_status":"pending"}
         )
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
-        owned_ticket_state = request.data.get('state')
+        ticket_status = request.data.get('ticket_status')
         
         transfer_subquery = TransferTicket.objects.filter(
             nft_ticket=OuterRef('pk'),
@@ -253,18 +253,6 @@ class OwnedTicketListView(views.APIView):
             user__user_id = user_id,
             is_disabled = False # 현재 소유한 티켓만
         ).annotate(
-            owned_ticket_state = Case( 
-                When(
-                    Exists(transfer_subquery),
-                    then=Value('transferring') # 양도 중
-                ),
-                When(
-                    performance_session__session_datetime__lte=timezone.now(),
-                    then=Value('completed') # 사용 완료
-                ),
-                default=Value('pending'), # 입장 예정
-                output_field=CharField()
-            ),
             transfer_ticket_id = Case(
                 When(
                     Exists(transfer_subquery),
@@ -276,8 +264,8 @@ class OwnedTicketListView(views.APIView):
         )
         
         # 상태 필터
-        if owned_ticket_state:
-            owned_ticket_list = owned_ticket_list.filter(owned_ticket_state=owned_ticket_state) #FIXME: owned_ticket_state는 annotation이라 이걸로 filter 불가능
+        if ticket_status:
+            owned_ticket_list = owned_ticket_list.filter(ticket_status=ticket_status)
         
         serializer = OwnedTicketListSerializer(owned_ticket_list, many=True)
         data = serializer.data
