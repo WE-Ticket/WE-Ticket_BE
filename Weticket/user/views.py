@@ -165,7 +165,7 @@ class IdentityVerificationRecordView(views.APIView):
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
                 "verification_result": openapi.Schema(type=openapi.TYPE_OBJECT, #TODO: serializer 이용해서 가독성 좋게 수정할 것
                     properties={
-                        "ci": openapi.Schema(type=openapi.TYPE_STRING),
+                        "did": openapi.Schema(type=openapi.TYPE_STRING),
                         "pid": openapi.Schema(type=openapi.TYPE_STRING),
                         "name": openapi.Schema(type=openapi.TYPE_STRING),
                         "phone": openapi.Schema(type=openapi.TYPE_STRING),
@@ -178,7 +178,7 @@ class IdentityVerificationRecordView(views.APIView):
             required=["user_id", "verification_result"],
             example={
                 "user_id":1,
-                "verification_result": {    "ci": "Suikef/4fkl32jk0skFGnlasWk…",
+                "verification_result": {    "did": "Suikef/4fkl32jk0skFGnlasWk…",
                                             "pid": "cokakao",
                                             "name": "홍길동",
                                             "phone": "010-0000-0000", 
@@ -216,7 +216,7 @@ class IdentityVerificationRecordView(views.APIView):
         user.verification_level = level
         user.last_verification_datetime = timezone.now()
         # 필수 수집 정보
-        user.ci = verification_result['ci']
+        user.did = verification_result['did']
         user.full_name = verification_result['name']
         user.phone_number = verification_result['phone']
         # 선택 수집 정보
