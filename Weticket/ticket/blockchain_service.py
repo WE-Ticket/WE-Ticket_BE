@@ -54,29 +54,27 @@ def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts
         print(receipt.logs)
         if receipt.status != 1:
             raise Exception("Transaction failed")
-        
-        # 이벤트 파싱: TicketMinted(address indexed to, uint256 indexed tokenId, string did) - [지은] 추가
-        event_signature_hash = "0x" + w3.keccak(text="TicketMinted(address,uint256,string)").hex()
 
-        print("Event signature hash:", event_signature_hash)
-        for log in receipt.logs:
-            print("log topic[0]:", log.topics[0].hex())
+        # 이벤트 ABI 찾기
+        event_abi = None
+        for item in contract_abi:
+            if item.get("name") == "TicketMinted" and item.get("type") == "event":
+                event_abi = item
+                break
 
-        token_id = None
-        for i, log in enumerate(receipt.logs):
-            print(f"log[{i}] topics:")
-            for j, topic in enumerate(log.topics):
-                print(f"  topic[{j}]: {topic.hex()}")
-            print(f"  data: {log.data}")
-            print(f"  address: {log.address}")
-            print(f"  blockNumber: {log.blockNumber}")
-            print(f"  transactionHash: {log.transactionHash.hex()}")
-            print("---")
+        if event_abi is None:
+            raise Exception("TicketMinted 이벤트 ABI를 찾을 수 없습니다")
 
-        if token_id is None:
-            raise Exception("TicketMinted 이벤트에서 tokenId를 찾을 수 없습니다")
+        # 이벤트 로그 디코딩
+        logs = contract.events.TicketMinted().process_receipt(receipt)
+        if not logs:
+            raise Exception("TicketMinted 이벤트 로그가 없습니다")
+
+        token_id = logs[0]['args']['tokenId']
+        print(f"디코딩된 tokenId: {token_id}")
 
         return tx_hash.hex(), token_id
+
     
     except Exception as e:
         import traceback

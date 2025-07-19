@@ -127,7 +127,7 @@ class TicketCreateSerializer(serializers.Serializer):
         price = seat.seat_pricing.price
         datetime_str = localtime(session.session_datetime).replace(tzinfo=None).isoformat(timespec='seconds').replace('T', ' ')
 
-        auth_level = user.identity_verification_method
+        auth_level = str(user.identity_verification_method)
         public_key = "TEMP_PUBLIC_KEY"  # 임시 값
         auth_timestamp = user.last_verification_datetime.isoformat() if user.last_verification_datetime else ""
 

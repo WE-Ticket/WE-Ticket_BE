@@ -15,6 +15,8 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from .blockchain_service import mint_ticket
 import time
+from django.utils import timezone
+import os
 
 # Create your views here.
 class PerformanceScheduleView(views.APIView):
@@ -179,13 +181,8 @@ class TicketCreateView(views.APIView):
             price = seat.seat_pricing.price
             datetime_ts = int(session.session_datetime.timestamp())
 
-            AUTH_LEVEL_MAP = {
-                'none': 0,
-                'general': 1,
-                'mobile_id': 2,
-                'mobile_id_totally': 3,
-            }
-            auth_level_int = AUTH_LEVEL_MAP.get(user.verification_level, 0)
+
+            auth_level = user.verification_level
             public_key = "TEMP_PUBLIC_KEY"
             auth_timestamp_ts = int(user.last_verification_datetime.timestamp()) if user.last_verification_datetime else 0
 
@@ -198,7 +195,7 @@ class TicketCreateView(views.APIView):
                     seat_number,
                     price,
                     datetime_ts,
-                    auth_level_int,
+                    auth_level,
                     public_key,
                     auth_timestamp_ts,
                 )
@@ -210,7 +207,7 @@ class TicketCreateView(views.APIView):
                     seat=seat,
                     payment_info=data.get('payment_info', {}),
                     transaction_hash=tx_hash,
-                    nft_ticket_id=token_id,
+                    nft_token_id=token_id,
                     nft_status='minted'
                 )
 
@@ -222,7 +219,26 @@ class TicketCreateView(views.APIView):
                 "ticket_id": ticket.ticket_id,
                 "nft_status": ticket.nft_status,
                 "transaction_hash": ticket.transaction_hash,
-                "nft_ticket_id": ticket.nft_token_id
+                "nft_token_id": ticket.nft_token_id,
+
+                # 공연 관련
+                "performance_title" : session.performance.title,
+                "performer_name": session.performance.performer.performer_name,
+                "session_datetime": session.session_datetime.strftime("%Y-%m-%d %H:%M:%S"),
+                "venue_name" : session.performance.venue_name,
+
+                # 좌석 관련
+                "seat_zone" : seat.seat_zone,
+                "seat_number" : seat.seat_number,
+                "seat_grade": seat.seat_pricing.seat_grade,
+
+                # 블록체인 관련
+                "contract_address" : os.getenv("NFT_CONTRACT_ADDRESS"),
+                "blockchain_network" : "sepolia",
+                "issued_at": localtime(timezone.now()).strftime("%Y-%m-%d %H:%M:%S"),
+
+                # 사용자 관련
+                "verification_level" : user.verification_level
             }, status=status.HTTP_201_CREATED)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
