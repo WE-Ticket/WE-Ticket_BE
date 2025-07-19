@@ -288,29 +288,29 @@ class TransferTicketRegisterView(views.APIView):
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
-                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
                 "is_public_transfer": openapi.Schema(type=openapi.TYPE_BOOLEAN),
                 "transfer_ticket_price": openapi.Schema(type=openapi.TYPE_INTEGER),
             },
-            required=["nft_ticket_id", "is_public_transfer"],
+            required=["ticket_id", "is_public_transfer"],
             example={
-                "nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c",
+                "ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c",
                 "is_public_transfer": True,
                 "transfer_ticket_price": None
             }
         )
     )
     def post(self, request, format=None):
-        nft_ticket_id = request.data.get('nft_ticket_id')
+        ticket_id = request.data.get('ticket_id')
         is_public_transfer = request.data.get('is_public_transfer')
         transfer_ticket_price = request.data.get('transfer_ticket_price')
         
-        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        nft_ticket = get_object_or_404(Ticket, ticket_id=ticket_id)
         if not transfer_ticket_price: # 양도 가격 입력X면 정가로 세팅
             transfer_ticket_price = nft_ticket.seat.seat_pricing.price
         
-        if TransferTicket.objects.filter(nft_ticket = nft_ticket_id).exists(): # 양도 등록된 적이 있으면 (취소했다 재등록)
-            transfer_ticket = TransferTicket.objects.get(nft_ticket = nft_ticket_id)
+        if TransferTicket.objects.filter(nft_ticket = ticket_id).exists(): # 양도 등록된 적이 있으면 (취소했다 재등록)
+            transfer_ticket = TransferTicket.objects.get(nft_ticket = ticket_id)
             if transfer_ticket.transfer_status == 'cancelled':
                 transfer_ticket.transfer_status = 'pending'
                 transfer_ticket.is_public_transfer = is_public_transfer
