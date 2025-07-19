@@ -246,6 +246,7 @@ class OwnedTicketListSerializer(serializers.ModelSerializer):
             'seat_zone', # 좌석 정보 (구역)
             'seat_grade', # 좌석 등급
             'ticket_status', # 상태 (입장 예정 / 양도 중 / 사용 완료 / 만료)
+            'complete_datetime', # (사용 완료면) 입장 시각
             'transfer_ticket_id', # (양도 중이면) 양도 티켓 id
         ]
     

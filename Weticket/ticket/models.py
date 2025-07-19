@@ -40,6 +40,7 @@ class Ticket(models.Model):
         choices=TICKET_STATUS_CHOICES,
         default='pending',
     )
+    complete_datetime = models.DateTimeField(null=True, blank=True) # 입장(사용 완료) 시각
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
