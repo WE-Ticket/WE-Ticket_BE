@@ -128,11 +128,13 @@ class SeatZoneLayoutView(views.APIView):
                     is_reserved = seat_obj.seat_id in reserved_seat_ids
                     seat_status = 'reserved' if is_reserved else seat_obj.reservation_status
                     row_list.append({
+                        "seat_id" : seat_obj.seat_id,
                         "seat_number": seat_name,
                         "reservation_status": seat_status
                     })
                 else:
                     row_list.append({
+                        "seat_id" : seat_obj.seat_id,
                         "seat_number": seat_name,
                         "reservation_status": "not_exist"
                     })
@@ -164,63 +166,94 @@ class TicketCreateView(views.APIView):
     def post(self, request):
         serializer = TicketCreateSerializer(data=request.data)
         if serializer.is_valid():
-            ticket = serializer.save()
+            data = serializer.validated_data
 
-            user = ticket.user
-            seat = ticket.seat
-            session = ticket.performance_session
+            user = data['user']
+            seat = data['seat']
+            session = data['performance_session']
 
-            # DID
-            did = user.login_id
-            # 공연 id
-            concert_id = session.performance.performance_id
-            # 세션 id
+            did = user.did
+            performance_id = session.performance.performance_id
             session_id = session.performance_session_id
-            # 좌석 번호
             seat_number = seat.seat_number
-            # 가격 (SeatPricing의 price)
             price = seat.seat_pricing.price
-            # session datetime → unix timestamp (int)
             datetime_ts = int(session.session_datetime.timestamp())
 
-            # auth_level 문자열 → uint8 매핑
             AUTH_LEVEL_MAP = {
                 'none': 0,
                 'general': 1,
                 'mobile_id': 2,
                 'mobile_id_totally': 3,
             }
-            auth_level_int = AUTH_LEVEL_MAP.get(user.identity_verification_method, 0)
-
-            # public_key 임시값
+            auth_level_int = AUTH_LEVEL_MAP.get(user.verification_level, 0)
             public_key = "TEMP_PUBLIC_KEY"
-            # last_verification_datetime → unix timestamp or 0
             auth_timestamp_ts = int(user.last_verification_datetime.timestamp()) if user.last_verification_datetime else 0
 
-            tx_hash = mint_ticket(
-                did,
-                concert_id,
-                session_id,
-                seat_number,
-                price,
-                datetime_ts,
-                auth_level_int,
-                public_key,
-                auth_timestamp_ts,
-            )
+            try:
+                # 1. NFT 발행 시도 → 트랜잭션 해시, token_id 받음
+                tx_hash, token_id = mint_ticket(
+                    did,
+                    performance_id,
+                    session_id,
+                    seat_number,
+                    price,
+                    datetime_ts,
+                    auth_level_int,
+                    public_key,
+                    auth_timestamp_ts,
+                )
 
-            ticket.transaction_hash = tx_hash
-            ticket.nft_status = 'pending'
-            ticket.save()
+                # 2. NFT 발행 성공 후에 티켓 DB 생성
+                ticket = Ticket.objects.create(
+                    user=user,
+                    performance_session=session,
+                    seat=seat,
+                    payment_info=data.get('payment_info', {}),
+                    transaction_hash=tx_hash,
+                    nft_ticket_id=token_id,
+                    nft_status='minted'
+                )
+
+            except Exception as e:
+                print(f"NFT 발행 실패: {e}")
+                return Response({"error": "NFT 발행 실패"}, status=status.HTTP_400_BAD_REQUEST)
 
             return Response({
-                "nft_ticket_id": ticket.nft_ticket_id,
+                "ticket_id": ticket.ticket_id,
                 "nft_status": ticket.nft_status,
-                "transaction_hash": tx_hash,
+                "transaction_hash": ticket.transaction_hash,
+                "nft_ticket_id": ticket.nft_token_id
             }, status=status.HTTP_201_CREATED)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+class TicketMintCallbackView(views.APIView):
+    """
+    블록체인에서 티켓 발행 완료 후 tokenId, tx hash, DID를 콜백으로 전달받는 API
+    """
+    def post(self, request):
+        token_id = request.data.get("token_id")
+        tx_hash = request.data.get("transaction_hash")
+        did = request.data.get("did")
+
+        if not token_id or not tx_hash or not did:
+            return Response(
+                {"error": "token_id, transaction_hash, did가 모두 필요합니다."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        try:
+            ticket = Ticket.objects.get(nft_token_id=token_id)
+            if not ticket:
+                return Response({"error": "nft 토큰 id에 맞는 티켓이 없습니다."}, status=status.HTTP_404_NOT_FOUND)
+            
+            # 티켓 정보 업데이트
+            ticket.transaction_hash = tx_hash
+            ticket.nft_status = 'issued'
+            ticket.save()
+        except Ticket.DoesNotExist:
+            return Response({"error": "Ticket not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response({"status": "success"}, status=status.HTTP_200_OK)
 
 class TicketOwnedListView(views.APIView):
     """

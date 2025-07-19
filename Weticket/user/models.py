@@ -26,6 +26,7 @@ class User(models.Model):
         default='none'
     )
     term_type = models.CharField(max_length=50, null=True, blank=True) # 수정
+    did = models.CharField(max_length=255, unique=True, null=True, blank=True) # 추가
     # 필수 수집 정보
     ci = models.CharField(max_length=100, null=True, blank=True)
     full_name = models.CharField(max_length=10, null=True, blank=True)

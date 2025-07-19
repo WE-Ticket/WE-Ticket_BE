@@ -25,6 +25,7 @@ urlpatterns = [
     name='seat-zone-layout'
    ),
    path('create/', TicketCreateView.as_view(), name='ticket-create'),
+   path('mint-callback/', TicketMintCallbackView.as_view()),
    
    path('my-page/owned-ticket-list/', TicketOwnedListView.as_view(), name='my-owned-ticket-list'),
    path('my-page/touched-ticket-list/', TicketTouchedListView.as_view(), name='my-touched-ticket-list'),

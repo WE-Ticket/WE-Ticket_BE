@@ -2,6 +2,8 @@ from rest_framework import serializers
 from performance.models import Performance, PerformanceSession, SeatPricing, Seat
 from ticket.models import Ticket
 from user.models import User
+from django.utils.timezone import localtime
+from django.utils.dateparse import parse_datetime
 class SeatSerializer(serializers.ModelSerializer):
     class Meta:
         model = Seat
@@ -20,6 +22,28 @@ class PerformanceSeatDetailSerializer(serializers.Serializer):
     venue_name = serializers.CharField()
     session_datetime = serializers.DateTimeField()
     seat_pricing_info = SeatZoneSerializer(many=True)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+
+        # instance가 dict일 때 session_datetime 얻기
+        dt = None
+        if isinstance(instance, dict):
+            dt = instance.get('session_datetime')
+        else:
+            dt = getattr(instance, 'session_datetime', None)
+
+        if dt:
+            # dt가 문자열이면 datetime 객체로 변환
+            if isinstance(dt, str):
+                dt = parse_datetime(dt)
+            # timezone 변환 및 tzinfo 제거
+            dt = dt.astimezone().replace(tzinfo=None)
+            data['session_datetime'] = dt.isoformat(sep=' ', timespec='seconds')
+        else:
+            data['session_datetime'] = None
+
+        return data
 
 class SeatPricingSimpleSerializer(serializers.ModelSerializer):
     class Meta:
@@ -48,6 +72,7 @@ class PerformanceScheduleSerializer(serializers.ModelSerializer):
 
 class PerformanceSessionSerializer(serializers.ModelSerializer):
     remaining_seats = serializers.SerializerMethodField()
+    session_datetime = serializers.SerializerMethodField()
 
     class Meta:
         model = PerformanceSession
@@ -57,6 +82,10 @@ class PerformanceSessionSerializer(serializers.ModelSerializer):
         total_seats = Seat.objects.filter(seat_pricing__performance=obj.performance, performance_session=obj).count()
         reserved_seats = Ticket.objects.filter(performance_session=obj).count()
         return total_seats - reserved_seats
+    
+    def get_session_datetime(self, obj):
+        dt = localtime(obj.session_datetime).replace(tzinfo=None)
+        return dt.isoformat(sep=' ', timespec='seconds')
 
 class TicketCreateSerializer(serializers.Serializer):
     performance_session_id = serializers.IntegerField()
@@ -86,21 +115,6 @@ class TicketCreateSerializer(serializers.Serializer):
 
         return data
 
-    def create(self, validated_data):
-        from uuid import uuid4
-
-        nft_ticket_id = str(uuid4())
-
-        ticket = Ticket.objects.create(
-            nft_ticket_id=nft_ticket_id,
-            user=validated_data['user'],
-            performance_session=validated_data['performance_session'],
-            seat=validated_data['seat'],
-            payment_info=validated_data.get('payment_info', {})
-        )
-
-        return ticket
-
     def to_blockchain_args(self):
         user = self.validated_data['user']
         seat = self.validated_data['seat']
@@ -111,7 +125,7 @@ class TicketCreateSerializer(serializers.Serializer):
         session_id = session.performance_session_id
         seat_number = seat.seat_number
         price = seat.seat_pricing.price
-        datetime_str = session.session_datetime.isoformat()
+        datetime_str = localtime(session.session_datetime).replace(tzinfo=None).isoformat(timespec='seconds').replace('T', ' ')
 
         auth_level = user.identity_verification_method
         public_key = "TEMP_PUBLIC_KEY"  # 임시 값

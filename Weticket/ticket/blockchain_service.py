@@ -28,7 +28,7 @@ with open(abi_path, "r") as abi_file:
 contract = w3.eth.contract(address=w3.to_checksum_address(NFT_CONTRACT_ADDRESS), abi=contract_abi)
 
 
-def mint_ticket(did, concert_id, session_id, seat_number, price, datetime_ts, auth_level_int, public_key, auth_timestamp_ts):
+def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts, auth_level_int, public_key, auth_timestamp_ts):
     """
     NFT 티켓 minting 함수
     :param to_address: NFT 받을 지갑 주소 (유저 주소)
@@ -38,22 +38,45 @@ def mint_ticket(did, concert_id, session_id, seat_number, price, datetime_ts, au
     try:
         nonce = w3.eth.get_transaction_count(account.address)
         txn = contract.functions.mintTicket(
-            did, concert_id, session_id, seat_number,
+            did, performance_id, session_id, seat_number,
             price, datetime_ts, auth_level_int,
             public_key, auth_timestamp_ts
         ).build_transaction({
             'nonce': nonce,
         })
 
+        print("txn", txn)
 
         signed_txn = w3.eth.account.sign_transaction(txn, private_key=PRIVATE_KEY)
         tx_hash = w3.eth.send_raw_transaction(signed_txn.raw_transaction)
 
         receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
+        print(receipt.logs)
         if receipt.status != 1:
             raise Exception("Transaction failed")
+        
+        # 이벤트 파싱: TicketMinted(address indexed to, uint256 indexed tokenId, string did) - [지은] 추가
+        event_signature_hash = "0x" + w3.keccak(text="TicketMinted(address,uint256,string)").hex()
 
-        return tx_hash.hex()
+        print("Event signature hash:", event_signature_hash)
+        for log in receipt.logs:
+            print("log topic[0]:", log.topics[0].hex())
+
+        token_id = None
+        for i, log in enumerate(receipt.logs):
+            print(f"log[{i}] topics:")
+            for j, topic in enumerate(log.topics):
+                print(f"  topic[{j}]: {topic.hex()}")
+            print(f"  data: {log.data}")
+            print(f"  address: {log.address}")
+            print(f"  blockNumber: {log.blockNumber}")
+            print(f"  transactionHash: {log.transactionHash.hex()}")
+            print("---")
+
+        if token_id is None:
+            raise Exception("TicketMinted 이벤트에서 tokenId를 찾을 수 없습니다")
+
+        return tx_hash.hex(), token_id
     
     except Exception as e:
         import traceback

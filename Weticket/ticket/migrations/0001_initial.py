@@ -18,7 +18,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Ticket',
             fields=[
-                ('nft_ticket_id', models.CharField(max_length=100, primary_key=True, serialize=False)),
+                ('ticket_id', models.CharField(max_length=100, primary_key=True, serialize=False)),
                 ('payment_info', models.JSONField(blank=True, null=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('performance_session', models.ForeignKey(db_column='performance_session_id', on_delete=django.db.models.deletion.CASCADE, to='performance.performancesession')),
@@ -27,8 +27,8 @@ class Migration(migrations.Migration):
             ],
             options={
                 'db_table': 'tickets',
-                'indexes': [models.Index(fields=['user'], name='idx_tickets_user'), models.Index(fields=['performance_session'], name='idx_tickets_perform_session')],
-                'unique_together': {('nft_ticket_id', 'performance_session')},
+                #'indexes': [models.Index(fields=['user'], name='idx_tickets_user'), models.Index(fields=['performance_session'], name='idx_tickets_perform_session')],
+                #'unique_together': {('nft_ticket_id', 'performance_session')},
             },
         ),
     ]

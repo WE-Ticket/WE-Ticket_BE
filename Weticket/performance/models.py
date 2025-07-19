@@ -77,12 +77,20 @@ class Performance(models.Model):
 
 # 공연 및 좌석 등급별 가격
 class SeatPricing(models.Model):
+    SEAT_GRADE = [
+        ('VIP', 'VIP'),
+        ('일반', '일반')
+    ]
     seat_pricing_id = models.AutoField(primary_key=True, db_column='seat_pricing_id')
     performance = models.ForeignKey(
         Performance, 
         on_delete=models.CASCADE,
         db_column='performance_id')
-    seat_grade = models.CharField(max_length=10)
+    seat_grade = models.CharField(
+        max_length=10,
+        choices=SEAT_GRADE,
+        db_column='seat_grade'
+    )
     price = models.PositiveIntegerField()
 
     class Meta:
