@@ -2,7 +2,10 @@ from django.db import models
 
 # Create your models here.
 class Ticket(models.Model):
-    nft_ticket_id = models.CharField(max_length=100, primary_key=True)
+    ###변경 및 추가된 필드###
+    ticket_id = models.AutoField(primary_key=True, db_column='ticket_id')
+    nft_token_id = models.PositiveBigIntegerField(null=True, blank=True) # NFT 토큰 ID
+    #######################
     user = models.ForeignKey('user.User', on_delete=models.SET_NULL, null=True, blank=True)
     transaction_hash = models.CharField(max_length=255, null=True, blank=True)
     nft_token_uri = models.URLField(null=True, blank=True)
@@ -51,15 +54,13 @@ class Ticket(models.Model):
 
     class Meta:
         db_table = 'tickets'
-        # unique_together = (('performance_session', 'seat'),) # 취소, 양도 완료된 티켓도 is_disabled=True로 여전히 남아있기 때문에 unique 제약조건 수정
+        unique_together = (('performance_session', 'user'))
         indexes = [
-            models.Index(fields=['user'], name='idx_tickets_user'),
-            models.Index(fields=['user', 'is_disabled'], name='idx_tickets_user_disabled'), # 내 티켓 목록 페이지에서 필요
-            models.Index(fields=['performance_session'], name='idx_tickets_perform_session'),
         ]
 
     def __str__(self):
-        return self.nft_ticket_id
+        return str(self.ticket_id)
+
 
 # 결제 및 환불 내역
 class Payment(models.Model):

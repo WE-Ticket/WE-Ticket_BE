@@ -28,7 +28,7 @@ with open(abi_path, "r") as abi_file:
 contract = w3.eth.contract(address=w3.to_checksum_address(NFT_CONTRACT_ADDRESS), abi=contract_abi)
 
 
-def mint_ticket(did, concert_id, session_id, seat_number, price, datetime_ts, auth_level_int, public_key, auth_timestamp_ts):
+def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts, auth_level, public_key, auth_timestamp_ts):
     """
     NFT 티켓 minting 함수
     :param to_address: NFT 받을 지갑 주소 (유저 주소)
@@ -38,22 +38,43 @@ def mint_ticket(did, concert_id, session_id, seat_number, price, datetime_ts, au
     try:
         nonce = w3.eth.get_transaction_count(account.address)
         txn = contract.functions.mintTicket(
-            did, concert_id, session_id, seat_number,
-            price, datetime_ts, auth_level_int,
+            did, performance_id, session_id, seat_number,
+            price, datetime_ts, auth_level,
             public_key, auth_timestamp_ts
         ).build_transaction({
             'nonce': nonce,
         })
 
+        print("txn", txn)
 
         signed_txn = w3.eth.account.sign_transaction(txn, private_key=PRIVATE_KEY)
         tx_hash = w3.eth.send_raw_transaction(signed_txn.raw_transaction)
 
         receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
+        print(receipt.logs)
         if receipt.status != 1:
             raise Exception("Transaction failed")
 
-        return tx_hash.hex()
+        # 이벤트 ABI 찾기
+        event_abi = None
+        for item in contract_abi:
+            if item.get("name") == "TicketMinted" and item.get("type") == "event":
+                event_abi = item
+                break
+
+        if event_abi is None:
+            raise Exception("TicketMinted 이벤트 ABI를 찾을 수 없습니다")
+
+        # 이벤트 로그 디코딩
+        logs = contract.events.TicketMinted().process_receipt(receipt)
+        if not logs:
+            raise Exception("TicketMinted 이벤트 로그가 없습니다")
+
+        token_id = logs[0]['args']['tokenId']
+        print(f"디코딩된 tokenId: {token_id}")
+
+        return tx_hash.hex(), token_id
+
     
     except Exception as e:
         import traceback

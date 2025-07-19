@@ -44,6 +44,7 @@ class PerformanceListItemSerializer(serializers.ModelSerializer):
     performer_name = serializers.SerializerMethodField()
     is_ticket_open = serializers.SerializerMethodField()
     is_sold_out = serializers.SerializerMethodField()
+    ticket_open_datetime = serializers.DateTimeField(format="%Y-%m-%d %H:%M:%S")
     class Meta:
         model = Performance
         fields = [
@@ -82,6 +83,7 @@ class PerformanceDetailSerializer(serializers.ModelSerializer):
     is_ticket_open = serializers.SerializerMethodField()
     is_sold_out = serializers.SerializerMethodField()
     sessions = serializers.SerializerMethodField()
+    ticket_open_datetime = serializers.DateTimeField(format="%Y-%m-%d %H:%M:%S")
 
     class Meta:
         model = Performance
@@ -124,5 +126,9 @@ class PerformanceDetailSerializer(serializers.ModelSerializer):
         ).exists()
     
     def get_sessions(self, obj):
+        from django.utils.timezone import localtime
         sessions = PerformanceSession.objects.filter(performance=obj).order_by('session_datetime')
-        return [session.session_datetime.isoformat() for session in sessions]
+        return [
+            localtime(session.session_datetime).replace(tzinfo=None).isoformat(timespec='seconds').replace('T', ' ')
+            for session in sessions
+        ]
