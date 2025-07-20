@@ -1,5 +1,5 @@
 name: Deploy to EC2
-
+# 0715 env vars 수정 후 배포 시도
 on:
   push:
     branches:
@@ -26,13 +26,14 @@ jobs:
           echo "${{ secrets.ENV_VARS }}" >> .env
 
       # EC2에 접속해 원격디렉토리 생성
-      - name: create remote directory
+      - name: create .env on remote server
         uses: appleboy/ssh-action@v0.1.4
         with:
           host: ${{ secrets.HOST }}
           username: ubuntu
           key: ${{ secrets.KEY }}
-          script: mkdir -p /home/ubuntu/srv/ubuntu
+          script: |
+            echo "${{ secrets.ENV_VARS }}" > /home/ubuntu/srv/ubuntu/.env
 
       # SSH 키를 통해 소스 코드를 EC2 인스턴스(서버)로 복사
       - name: copy source via ssh key

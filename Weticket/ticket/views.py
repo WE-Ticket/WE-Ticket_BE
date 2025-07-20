@@ -3,7 +3,7 @@ from rest_framework import status, views
 from rest_framework.response import Response
 from .serializers import PerformanceScheduleSerializer
 from performance.models import *
-from ticket.models import Ticket
+from ticket.models import *
 from transfer.models import TransferTicket
 from .serializers import *
 from django.shortcuts import get_object_or_404
@@ -271,8 +271,7 @@ class TicketMintCallbackView(views.APIView):
 
         return Response({"status": "success"}, status=status.HTTP_200_OK)
 
-
-class TicketOwnedListView(views.APIView):
+class OwnedTicketListView(views.APIView):
     """
     내 티켓 목록 (상태 필터)
     """
@@ -281,19 +280,19 @@ class TicketOwnedListView(views.APIView):
             type=openapi.TYPE_OBJECT,
             properties={
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
-                "oned_ticket_state": openapi.Schema(
+                "ticket_status": openapi.Schema(
                     type=openapi.TYPE_STRING,
-                    enum=['pending', 'transferring', 'completed'],
-                    description="티켓 상태 (pending: 입장 예정, transferring: 양도 중, completed: 사용 완료)"
+                    enum=['pending', 'transferring', 'completed', 'expired'],
+                    description="티켓 상태 (pending: 입장 예정, transferring: 양도 중, completed: 사용 완료, expired: 만료)"
                 ),
             },
             required=["user_id"],
-            example={"user_id":1, "owned_ticket_state":"pending"}
+            example={"user_id":1, "ticket_status":"pending"}
         )
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
-        owned_ticket_state = request.data.get('state')
+        ticket_status = request.data.get('ticket_status')
         
         transfer_subquery = TransferTicket.objects.filter(
             nft_ticket=OuterRef('pk'),
@@ -304,18 +303,6 @@ class TicketOwnedListView(views.APIView):
             user__user_id = user_id,
             is_disabled = False # 현재 소유한 티켓만
         ).annotate(
-            owned_ticket_state = Case( 
-                When(
-                    Exists(transfer_subquery),
-                    then=Value('transferring') # 양도 중
-                ),
-                When(
-                    performance_session__session_datetime__lte=timezone.now(),
-                    then=Value('completed') # 사용 완료
-                ),
-                default=Value('pending'), # 입장 예정
-                output_field=CharField()
-            ),
             transfer_ticket_id = Case(
                 When(
                     Exists(transfer_subquery),
@@ -327,14 +314,14 @@ class TicketOwnedListView(views.APIView):
         )
         
         # 상태 필터
-        if owned_ticket_state:
-            owned_ticket_list = owned_ticket_list.filter(owned_ticket_state=owned_ticket_state) #FIXME: owned_ticket_state는 annotation이라 이걸로 filter 불가능
+        if ticket_status:
+            owned_ticket_list = owned_ticket_list.filter(ticket_status=ticket_status)
         
-        serializer = TicketOwnedListSerializer(owned_ticket_list, many=True)
+        serializer = OwnedTicketListSerializer(owned_ticket_list, many=True)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
 
-class TicketTouchedListView(views.APIView):
+class PaymentHistoryView(views.APIView):
     """
     구매 이력 (상태 필터, 기간 필터)
     """
@@ -343,68 +330,37 @@ class TicketTouchedListView(views.APIView):
             type=openapi.TYPE_OBJECT,
             properties={
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
-                "touched_ticket_state": openapi.Schema(
-                    type=openapi.TYPE_STRING,
-                    enum=['bought', 'selled', 'cancelled'],
-                    description="티켓 상태 ('bought': 구매 (예매/양도 구매), 'selled': 판매 (양도 완료), 'cancelled':  취소/환불 (예매 취소))"
-                ),
+                "payment_type": openapi.Schema(type=openapi.TYPE_STRING),
                 "start_date": openapi.Schema(type=openapi.TYPE_STRING),
                 "end_date": openapi.Schema(type=openapi.TYPE_STRING),
             },
             required=["user_id"],
-            example={"user_id":1, "owned_ticket_state":None, "start_date":None, "end_date":None}
+            example={"user_id":1, "payment_type":None, "start_date":None, "end_date":None}
         )
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
-        touched_ticket_state = request.data.get('state')
+        payment_type = request.data.get('payment_type')
         start_date = request.data.get('start_date')
         end_date = request.data.get('end_date')
         
-        transfer_subquery = TransferTicket.objects.filter(
-            nft_ticket=OuterRef('pk'),
-        )
-        transfer_subquery2 = transfer_subquery.filter(
-            transfer_status='completed'
-        )
+        user = get_object_or_404(User, user_id=user_id)
         
-        touched_ticket_list = Ticket.objects.filter(
-            user__user_id = user_id # 현재 소유권과 상관없이, 사용자가 거쳐간 티켓
-        ).annotate(
-            touched_ticket_state = Case(
-                When(
-                    is_disabled = False,
-                    then=Value('bought') # 구매 (예매, 양도 구매)
-                ),
-                When(
-                    Exists(transfer_subquery2),
-                    then=Value('selled') # 판매 (양도 완료)
-                ),
-                default=Value('cancelled'), # 취소/환불 (예매 취소)
-                output_field=CharField()
-            ),
-            transfer_ticket_id = Case(
-                When(
-                    Exists(transfer_subquery),
-                    then=Subquery(transfer_subquery.order_by('-created_datetime')[:1].values('transfer_ticket_id'))
-                ),
-                default=Value(None),
-                output_field=IntegerField(null=True)
-            )
+        payment_history = Payment.objects.filter(
+            user__user_id = user_id
         )
+        # return Response({"data":payment_history.count}, status=status.HTTP_200_OK)
+        # 타입 필터
+        if payment_type:
+            payment_history = payment_history.filter(type=payment_type)
         
-        # 상태 필터
-        if touched_ticket_state:
-            touched_ticket_list = touched_ticket_list.filter(touched_ticket_state=touched_ticket_state)
-            
-        # TODO: 기간 입력된 경우 추가 필터링
-        # 아래는 공연 일시로 필터링 걸어놨는데, 원래는 결제 일시 기준으로 필터 걸어야 함.
-        # if start_date:
-        #     touched_ticket_list = touched_ticket_list.filter(performance_session__session_datetime__gte=parse_date(start_date))
-        # if end_date:
-        #     touched_ticket_list = touched_ticket_list.filter(performance_session__session_datetime__lte=parse_date(end_date))
+        # 기간 필터
+        if start_date:
+            payment_history = payment_history.filter(created_at__gte=parse_date(start_date))
+        if end_date:
+            payment_history = payment_history.filter(created_at__lte=parse_date(end_date))
         
-        serializer = TicketTouchedListSerializer(touched_ticket_list, many=True)
+        serializer = PaymentHistorySerializer(payment_history, many=True)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
 
@@ -429,21 +385,62 @@ class TicketDetailView(views.APIView):
         serializer = TicketDetailSerializer(nft_ticket)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
+
+
+class TicketCancelView(views.APIView):
+    """
+    티켓 취소
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "cancel_reason": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["user_id", "nft_ticket_id"],
+            example={"user_id": 1, "nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c", "cancel_reason": "개인 사유"}
+        )
+    )
+    def post(self, request, format=None):
+        user_id = int(request.data.get('user_id'))
+        nft_ticket_id = request.data.get('nft_ticket_id')
+        cancel_reason = request.data.get('cancel_reason')
+        
+        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        
+        # 티켓 주인이 아니거나, 이미 비활성화된 티켓이면 403 FORBIDDEN
+        if user_id != nft_ticket.user.user_id:
+            return Response({"error": "The user is not the ticket owner."}, status=status.HTTP_403_FORBIDDEN)
+        if nft_ticket.is_disabled:
+            return Response({"error": "Ticket is already cancelled or transfered."}, status=status.HTTP_403_FORBIDDEN)
+        
+        # TODO: NFT 티켓 취소, 환불 처리
+        
+        # DB에 반영
+        nft_ticket.is_disabled = True
+        nft_ticket.cancel_request_datetime = timezone.now()
+        if cancel_reason:
+            nft_ticket.cancel_request_reason = cancel_reason
+        nft_ticket.save()
+        
+        return Response(
+            {
+                "message": "티켓 취소 성공",
+            },
+            status=status.HTTP_200_OK
+        )
     
+################## 입장 API 추가 ###########################
+
 class VerifyEntryByNFCView(views.APIView):
     """
-    NFC 태그 화면
+    NFC 태그 입장 검증
     """
 
     @swagger_auto_schema(
-        request_body=openapi.Schema(
-            type = openapi.TYPE_OBJECT,
-            required=['user_id', 'ticket_id'],
-            properties={
-                'user_id' : openapi.Schema(type=openapi.TYPE_INTEGER, description='사용자 ID'),
-                'ticket-id': openapi.Schema(type=openapi.TYPE_STRING, description='NFT 티켓 ID'),
-            }
-        ),
+        request_body=VerifyEntryByNFCSerializer,
         responses={
             200: openapi.Response(
                 description='입장 성공 여부 반환',
@@ -453,38 +450,37 @@ class VerifyEntryByNFCView(views.APIView):
             )
         }
     )
-
     def post(self, request):
-        user_id = request.data.get('user_id')
-        ticket_id = request.data.get('ticket_id')
+        serializer = VerifyEntryByNFCSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response({"success": False, "message": serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        if not user_id or not ticket_id:
-            return Response({"success" : False, "message": "user_id와 ticket_id는 필수 값입니다"})
-        
-        try: 
+        user_id = serializer.validated_data['user_id']
+        ticket_id = serializer.validated_data['ticket_id']
+
+        try:
             user = User.objects.get(user_id=user_id)
             ticket = Ticket.objects.get(ticket_id=ticket_id)
 
             if ticket.user != user:
                 return Response({"success": False, "message": "티켓과 유저 정보가 일치하지 않습니다."}, status=status.HTTP_403_FORBIDDEN)
-            
-            #####################
-            #블록체인 검증 로직 삽입#
-            #####################
 
-            # 성공 시
+            # 블록체인 검증 로직 삽입
+
+            # 성공 시 입장 처리
             ticket.ticket_status = 'completed'
             ticket.complete_datetime = timezone.now()
             ticket.save()
-            
+
             return Response({"success": True})
-            
+
         except User.DoesNotExist:
             return Response({"success": False, "message": "존재하지 않는 사용자입니다."}, status=status.HTTP_404_NOT_FOUND)
         except Ticket.DoesNotExist:
             return Response({"success": False, "message": "존재하지 않는 티켓입니다."}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({"success": False, "message": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 class ManualVerifyInfoView(views.APIView):
     """
     수동 검표 로딩 화면
@@ -501,8 +497,8 @@ class ManualVerifyInfoView(views.APIView):
         ticket_id = serializer.validated_data['ticket_id']
 
         try:
-            user = User.objects.get(id=user_id)
-            ticket = Ticket.objects.get(nft_ticket_id=ticket_id)
+            user = User.objects.get(user_id=user_id)
+            ticket = Ticket.objects.get(ticket_id=ticket_id)
 
             if ticket.user != user:
                 return Response({"message": "티켓과 사용자 정보가 일치하지 않습니다."}, status=status.HTTP_403_FORBIDDEN)
@@ -539,9 +535,10 @@ class ManualVerifyCheckView(views.APIView):
         validator_auth_code = serializer.validated_data['validator_auth_code']
 
         try:
-            user = User.objects.get(id=user_id)
-            ticket = Ticket.objects.get(nft_ticket_id=ticket_id)
+            user = User.objects.get(user_id=user_id)
+            ticket = Ticket.objects.get(ticket_id=ticket_id)
 
+            # 사용자와 티켓 소유자 불일치
             if ticket.user != user:
                 return Response(
                     {"success": False, "message": "티켓과 사용자 정보가 일치하지 않습니다."},
@@ -572,3 +569,5 @@ class ManualVerifyCheckView(views.APIView):
                 {"success": False, "message": "존재하지 않는 티켓입니다."},
                 status=status.HTTP_404_NOT_FOUND
             )
+
+##########################################################

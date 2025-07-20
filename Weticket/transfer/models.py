@@ -26,14 +26,15 @@ class TransferTicket(models.Model):
         ('in_progress', 'in_progress'),
         ('completed', 'completed'),
         ('cancelled', 'cancelled'),
+        ('expired', 'expired'), # 만료 (거래X지만 공연일 지남)
     ]
     transfer_ticket_id = models.AutoField(primary_key=True, db_column='transfer_ticket_id')
     nft_ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE)
     is_public_transfer = models.BooleanField(default=False)
     transfer_ticket_price = models.PositiveIntegerField()
     created_datetime = models.DateTimeField(auto_now_add=True)
-    buyer_payment_info = models.JSONField(null=True, blank=True)
-    refund_records = models.JSONField(null=True, blank=True)
+    buyer_payment = models.ForeignKey('ticket.Payment', on_delete=models.SET_NULL, db_column='buyer_payment_id', related_name='buyer_transferticket', null=True, blank=True)
+    seller_refund = models.ForeignKey('ticket.Payment', on_delete=models.SET_NULL, db_column='seller_refund_id', related_name='seller_transferticket', null=True, blank=True)
     finished_datetime = models.DateTimeField(null=True, blank=True)
     transfer_status = models.CharField(max_length=20, choices=TRANSFER_STATUS_CHOICES, default='pending')
     transaction_hash = models.BinaryField(max_length=32, null=True, blank=True)

@@ -126,7 +126,7 @@ class MyPageView(views.APIView):
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
 
-class IdentityVerificationMethodView(views.APIView):
+class IdentityVerificationLevelView(views.APIView):
     """
     내 인증 상태 조회
     """
@@ -148,10 +148,8 @@ class IdentityVerificationMethodView(views.APIView):
         return Response(
             {
                 'message': '본인인증 단계 조회 성공',
-                'user_id': user.user_id,
+                'full_name': user.full_name,
                 'verification_level': user.verification_level,
-                'last_verification_datetime': user.last_verification_datetime
-                
             },
             status=status.HTTP_200_OK
         )
