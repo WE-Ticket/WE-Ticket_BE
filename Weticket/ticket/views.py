@@ -271,6 +271,7 @@ class TicketMintCallbackView(views.APIView):
 
         return Response({"status": "success"}, status=status.HTTP_200_OK)
 
+
 class TicketOwnedListView(views.APIView):
     """
     내 티켓 목록 (상태 필터)
@@ -428,3 +429,146 @@ class TicketDetailView(views.APIView):
         serializer = TicketDetailSerializer(nft_ticket)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
+    
+class VerifyEntryByNFCView(views.APIView):
+    """
+    NFC 태그 화면
+    """
+
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type = openapi.TYPE_OBJECT,
+            required=['user_id', 'ticket_id'],
+            properties={
+                'user_id' : openapi.Schema(type=openapi.TYPE_INTEGER, description='사용자 ID'),
+                'ticket-id': openapi.Schema(type=openapi.TYPE_STRING, description='NFT 티켓 ID'),
+            }
+        ),
+        responses={
+            200: openapi.Response(
+                description='입장 성공 여부 반환',
+                examples={
+                    "application/json": {"success": True}
+                }
+            )
+        }
+    )
+
+    def post(self, request):
+        user_id = request.data.get('user_id')
+        ticket_id = request.data.get('ticket_id')
+
+        if not user_id or not ticket_id:
+            return Response({"success" : False, "message": "user_id와 ticket_id는 필수 값입니다"})
+        
+        try: 
+            user = User.objects.get(user_id=user_id)
+            ticket = Ticket.objects.get(ticket_id=ticket_id)
+
+            if ticket.user != user:
+                return Response({"success": False, "message": "티켓과 유저 정보가 일치하지 않습니다."}, status=status.HTTP_403_FORBIDDEN)
+            
+            #####################
+            #블록체인 검증 로직 삽입#
+            #####################
+
+            # 성공 시
+            ticket.ticket_status = 'completed'
+            ticket.complete_datetime = timezone.now()
+            ticket.save()
+            
+            return Response({"success": True})
+            
+        except User.DoesNotExist:
+            return Response({"success": False, "message": "존재하지 않는 사용자입니다."}, status=status.HTTP_404_NOT_FOUND)
+        except Ticket.DoesNotExist:
+            return Response({"success": False, "message": "존재하지 않는 티켓입니다."}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"success": False, "message": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+class ManualVerifyInfoView(views.APIView):
+    """
+    수동 검표 로딩 화면
+    """
+
+    @swagger_auto_schema(
+        request_body=ManualVerifyInfoRequestSerializer,
+        responses={200: ManualVerifyInfoResponseSerializer}
+    )
+    def post(self, request):
+        serializer = ManualVerifyInfoRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user_id = serializer.validated_data['user_id']
+        ticket_id = serializer.validated_data['ticket_id']
+
+        try:
+            user = User.objects.get(id=user_id)
+            ticket = Ticket.objects.get(nft_ticket_id=ticket_id)
+
+            if ticket.user != user:
+                return Response({"message": "티켓과 사용자 정보가 일치하지 않습니다."}, status=status.HTTP_403_FORBIDDEN)
+
+            res_data = {
+                "full_name": user.full_name,
+                "birth_date": user.birth_date,
+                "sex": user.sex,
+                "phone_number": user.phone_number,
+                "verification_level": user.verification_level,
+            }
+
+            return Response(res_data, status=status.HTTP_200_OK)
+        except User.DoesNotExist:
+            return Response({"message": "존재하지 않는 사용자입니다."}, status=status.HTTP_404_NOT_FOUND)
+        except Ticket.DoesNotExist:
+            return Response({"message": "존재하지 않는 티켓입니다."}, status=status.HTTP_404_NOT_FOUND)
+
+
+class ManualVerifyCheckView(views.APIView):
+    """
+    수동 검표 확인 코드 화면
+    """
+
+    @swagger_auto_schema(
+        request_body=ManualVerifyCheckRequestSerializer,
+        responses={200: ManualVerifyCheckResponseSerializer}
+    )
+    def post(self, request):
+        serializer = ManualVerifyCheckRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user_id = serializer.validated_data['user_id']
+        ticket_id = serializer.validated_data['ticket_id']
+        validator_auth_code = serializer.validated_data['validator_auth_code']
+
+        try:
+            user = User.objects.get(id=user_id)
+            ticket = Ticket.objects.get(nft_ticket_id=ticket_id)
+
+            if ticket.user != user:
+                return Response(
+                    {"success": False, "message": "티켓과 사용자 정보가 일치하지 않습니다."},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            # 검표 코드 일치 여부 확인
+            if ticket.performance_session.validator_auth_code != validator_auth_code:
+                return Response(
+                    {"success": False, "message": "검표 코드가 일치하지 않습니다."},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            # 입장 처리
+            ticket.ticket_status = 'completed'
+            ticket.complete_datetime = timezone.now()
+            ticket.save()
+
+            return Response({"success": True}, status=status.HTTP_200_OK)
+
+        except User.DoesNotExist:
+            return Response(
+                {"success": False, "message": "존재하지 않는 사용자입니다."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Ticket.DoesNotExist:
+            return Response(
+                {"success": False, "message": "존재하지 않는 티켓입니다."},
+                status=status.HTTP_404_NOT_FOUND
+            )

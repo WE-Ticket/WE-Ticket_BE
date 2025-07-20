@@ -120,7 +120,7 @@ class TicketCreateSerializer(serializers.Serializer):
         seat = self.validated_data['seat']
         session = self.validated_data['performance_session']
 
-        did = user.login_id
+        did = user.did
         performance_id = session.performance.performance_id
         session_id = session.performance_session_id
         seat_number = seat.seat_number
@@ -362,3 +362,26 @@ class TicketTouchedListSerializer(serializers.ModelSerializer):
             "deposit_account": None,
             "deposit_deadline": None,
         }
+    
+class VerifyEntryByNFCSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField(required=True)
+    ticket_id = serializers.CharField(required=True)
+
+class ManualVerifyInfoRequestSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField()
+    ticket_id = serializers.CharField()
+
+class ManualVerifyInfoResponseSerializer(serializers.Serializer):
+    full_name = serializers.CharField()
+    birth_date = serializers.DateField()
+    sex = serializers.CharField()
+    phone_number = serializers.CharField()
+    verification_level = serializers.CharField()
+
+class ManualVerifyCheckRequestSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField()
+    ticket_id = serializers.CharField()
+    validator_auth_code = serializers.CharField()
+
+class ManualVerifyCheckResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()

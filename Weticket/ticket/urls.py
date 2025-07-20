@@ -31,7 +31,11 @@ urlpatterns = [
    path('my-page/touched-ticket-list/', TicketTouchedListView.as_view(), name='my-touched-ticket-list'),
    
    path('my-ticket-detail/', TicketDetailView.as_view(), name='my-ticket-detail'),
-   
+
+   # 입장
+   path('verify-entry-by-nfc/', VerifyEntryByNFCView.as_view(), name='verify-entry-by-nfc'),
+   path('manual/info/', ManualVerifyInfoView.as_view(), name='manual_verify_info'),
+   path('manual/check/', ManualVerifyCheckView.as_view(), name='manual_verify_check'),
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
 
