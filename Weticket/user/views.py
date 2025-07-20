@@ -7,6 +7,7 @@ from drf_yasg import openapi
 from .models import *
 from django.shortcuts import get_object_or_404
 from datetime import datetime
+import uuid
 
 term_type_keys = UserAgreement.get_term_type_keys()
 
@@ -158,11 +159,21 @@ class IdentityVerificationRecordView(views.APIView):
     """
     인증 정보 저장
     """
+    def create_temp_did(self):
+        """
+        임시 DID 생성 함수 (UUID 기반)
+        """
+        method_name="temp"
+        unique_id = str(uuid.uuid4())
+        return f"did:{method_name}:{unique_id}"
+    
     @swagger_auto_schema(
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "verification_method": openapi.Schema(type=openapi.TYPE_STRING),
+                "is_success": openapi.Schema(type=openapi.TYPE_BOOLEAN),
                 "verification_result": openapi.Schema(type=openapi.TYPE_OBJECT, #TODO: serializer 이용해서 가독성 좋게 수정할 것
                     properties={
                         "did": openapi.Schema(type=openapi.TYPE_STRING),
@@ -175,10 +186,12 @@ class IdentityVerificationRecordView(views.APIView):
                     }                            
                 )
             },
-            required=["user_id", "verification_result"],
+            required=["user_id", "verification_method", "is_success"],
             example={
                 "user_id":1,
-                "verification_result": {    "did": "Suikef/4fkl32jk0skFGnlasWk…",
+                "verification_method": "cokakao",
+                "is_success": True,
+                "verification_result": {    "did": None,
                                             "pid": "cokakao",
                                             "name": "홍길동",
                                             "phone": "010-0000-0000", 
@@ -191,45 +204,56 @@ class IdentityVerificationRecordView(views.APIView):
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
-        verification_result = request.data.get('verification_result')
-        
-        mobile_id_list = ["coidentitydocument", "comdl", "comnh", "comrc", "coresidence"]
-        
-        user = get_object_or_404(User, user_id=user_id)
-        method = verification_result['pid']
-        level = 'mobile_id' if method in mobile_id_list else 'general'
+        method = request.data.get('verification_method') # verification_result['pid']
+        is_success = request.data.get('is_success')
+        verification_result = request.data.get('verification_result') # not success이면 null
 
-        #XXX: 일단은 인증 실패한 경우 고려X (2차 MVP에서 수정)
+        user = get_object_or_404(User, user_id=user_id)
         
+        # level, did 구하기
+        mobile_id_list = ["coidentitydocument", "comdl", "comnh", "comrc", "coresidence"]
+        level = ''
+        did = ''
+        if is_success:
+            if method in mobile_id_list:
+                level = 'mobile_id'
+                did = verification_result['did']
+            else:
+                level = 'general'
+                did = self.create_temp_did() if user.did == None else '' # 이미 발급된 임시 did 있으면 재발급X
+
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
-            user_id = int(user_id), # 이미 int지만 API output에서도 string 말고 int로 인식되도록 형변환
+            user_id = int(user_id),
             verification_method = method,
             prev_verification_level = user.verification_level,
-            new_verification_level = level,
-            is_successful = True
+            new_verification_level = level if is_success else user.verification_level,
+            is_successful = is_success
         )
         attemp_record.save()
         
-        # 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
-        # 인증 상태, 시각 업데이트
-        user.verification_level = level
-        user.last_verification_datetime = timezone.now()
-        # 필수 수집 정보
-        user.did = verification_result['did']
-        user.full_name = verification_result['name']
-        user.phone_number = verification_result['phone']
-        # 선택 수집 정보
-        user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()  if verification_result['birthday'] else None
-        user.sex = verification_result['sex']  if verification_result['sex'] else None
-        user.save()
+        # (성공 시에만) 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
+        if is_success:
+            # 인증 상태, 시각 업데이트
+            user.verification_level = level
+            user.last_verification_datetime = timezone.now()
+            # 필수 수집 정보
+            if did != '':
+                user.did = did
+            user.full_name = verification_result['name']
+            user.phone_number = verification_result['phone']
+            # 선택 수집 정보
+            user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()  if verification_result['birthday'] else None
+            user.sex = verification_result['sex']  if verification_result['sex'] else None
+            user.save()
         
         return Response(
             {
-                'message': '본인인증 결과 저장 성공',
+                'message': '본인인증 결과 저장 완료',
                 'user_id': user.user_id,
+                'is_success': is_success,
                 'verification_method': method,
-                'verification_level': level,
+                'verification_level': level if is_success else user.verification_level,
             },
             status=status.HTTP_201_CREATED
         )
