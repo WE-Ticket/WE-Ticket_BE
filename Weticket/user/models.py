@@ -28,7 +28,7 @@ class User(models.Model):
     term_type = models.CharField(max_length=50, null=True, blank=True) # 수정
     did = models.CharField(max_length=255, unique=True, null=True, blank=True) # 추가
     # 필수 수집 정보
-    ci = models.CharField(max_length=100, null=True, blank=True)
+    # ci = models.CharField(max_length=100, null=True, blank=True)
     full_name = models.CharField(max_length=10, null=True, blank=True)
     phone_number = models.CharField(max_length=20, null=True, blank=True)
     last_verification_datetime = models.DateTimeField(null=True, blank=True)
