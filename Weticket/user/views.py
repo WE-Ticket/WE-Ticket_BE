@@ -56,7 +56,7 @@ class SignUpView(views.APIView):
                         "agreed": openapi.Schema(type=openapi.TYPE_BOOLEAN),
                         "agreed_at": openapi.Schema(type=openapi.TYPE_STRING, format="date"),
                     },
-                    required=["termType", "agreed", "agreedAt"]
+                    required=["term_type", "agreed", "agreedAt"]
                 )
             )
         },

@@ -207,7 +207,7 @@ class TicketCreateView(views.APIView):
                     seat=seat,
                     transaction_hash=tx_hash,
                     nft_token_id=token_id,
-                    nft_status='minted'
+                    nft_status='issued'
                 )
 
             except Exception as e:
@@ -260,11 +260,6 @@ class TicketMintCallbackView(views.APIView):
             ticket = Ticket.objects.get(nft_token_id=token_id)
             if not ticket:
                 return Response({"error": "nft 토큰 id에 맞는 티켓이 없습니다."}, status=status.HTTP_404_NOT_FOUND)
-            
-            # 티켓 정보 업데이트
-            ticket.transaction_hash = tx_hash
-            ticket.nft_status = 'issued'
-            ticket.save()
         except Ticket.DoesNotExist:
             return Response({"error": "Ticket not found"}, status=status.HTTP_404_NOT_FOUND)
 
