@@ -94,7 +94,6 @@ class TicketCreateSerializer(serializers.Serializer):
     performance_session_id = serializers.IntegerField()
     seat_id = serializers.IntegerField()
     user_id = serializers.IntegerField()
-    payment_info = serializers.JSONField(required=False)
 
     def validate(self, data):
         try:

@@ -8,8 +8,6 @@ from .models import *
 from django.shortcuts import get_object_or_404
 from datetime import datetime
 
-term_type_keys = UserAgreement.get_term_type_keys()
-
 class CheckLoginIdDuplicateView(views.APIView):
 
     @swagger_auto_schema(
@@ -54,9 +52,9 @@ class SignUpView(views.APIView):
                 items=openapi.Schema(
                     type=openapi.TYPE_OBJECT,
                     properties={
-                        "termType": openapi.Schema(type=openapi.TYPE_STRING),  # enum 삭제
+                        "term_type": openapi.Schema(type=openapi.TYPE_STRING),  # enum 삭제
                         "agreed": openapi.Schema(type=openapi.TYPE_BOOLEAN),
-                        "agreedAt": openapi.Schema(type=openapi.TYPE_STRING, format="date"),
+                        "agreed_at": openapi.Schema(type=openapi.TYPE_STRING, format="date"),
                     },
                     required=["termType", "agreed", "agreedAt"]
                 )
