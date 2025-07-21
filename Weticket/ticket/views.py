@@ -17,7 +17,9 @@ from .blockchain_service import mint_ticket
 import time
 from django.utils import timezone
 import os
+from dotenv import load_dotenv
 
+load_dotenv()
 # Create your views here.
 class PerformanceScheduleView(views.APIView):
     """
