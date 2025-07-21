@@ -2,20 +2,18 @@ import os
 from .base import *  # noqa
 
 DEBUG = True
-
-ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost').split(',')
-
+ALLOWED_HOSTS=['13.236.171.188', 'localhost', '127.0.0.1']
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': os.getenv('DATABASE_NAME', 'we_ticket_db'),
-        'USER': os.getenv('DATABASE_USER', 'admin'),
-        'PASSWORD': os.getenv('DATABASE_PASSWORD', ''),
-        'HOST': os.getenv('DATABASE_HOST', 'localhost'),
-        'PORT': os.getenv('DATABASE_PORT', '3306'),
+        'NAME': 'we_ticket_db',
+        'USER': 'root',
+        'PASSWORD': '10021002',
+        'HOST': 'localhost',
+        'PORT': '3306',
         'OPTIONS': {
-            'charset': 'utf8mb4'
-        }
+            'charset': 'utf8mb4',
+        },
     }
 }
 
@@ -25,7 +23,7 @@ SWAGGER_SETTINGS = {
    'USE_SESSION_AUTH': False
 }
 
-# 블록체인 관련 변수들도 env에서 읽기
-SEPOLIA_URL = os.getenv('SEPOLIA_URL', '')
-NFT_CONTRACT_ADDRESS = os.getenv('NFT_CONTRACT_ADDRESS', '')
-TO_ADDRESS = os.getenv('TO_ADDRESS', '')
+# 블록체인 관련 변수들도 직접 설정
+SEPOLIA_URL = "https://eth-sepolia.g.alchemy.com/v2/EvA6ZxEUFnQR-I7qRwO5wPY7OaAYQXun"
+NFT_CONTRACT_ADDRESS =0x29800BEaDC244A046494938cc01951209dB5f3Bf
+TO_ADDRESS =0x29800BEaDC244A046494938cc01951209dB5f3Bf

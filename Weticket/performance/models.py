@@ -186,7 +186,7 @@ class PerformanceSession(models.Model):
 class Performer(models.Model):
     performer_id = models.AutoField(primary_key=True, db_column='performer_id')
     performer_name = models.CharField(max_length=100)
-    profile_image = models.TextField(null=True, blank=True)
+    profile_image = models.URLField(blank=True, null=True)
 
     class Meta:
         db_table = 'performers'

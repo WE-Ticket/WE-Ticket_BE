@@ -94,7 +94,6 @@ class TicketCreateSerializer(serializers.Serializer):
     performance_session_id = serializers.IntegerField()
     seat_id = serializers.IntegerField()
     user_id = serializers.IntegerField()
-    # payment_info = serializers.JSONField(required=False)
 
     def validate(self, data):
         try:
@@ -416,39 +415,50 @@ class PaymentHistorySerializer(serializers.ModelSerializer):
         seat = nft_ticket.seat
         return seat.seat_number
     
-    # FIXME: 결제정보 하드코딩. PG사 연결 후 수정
-    # 결제정보: 공통
-    def get_payment_number(self, obj):
-        return 'ORD202506201430001'
-    def get_price(self, obj):
-        return 130000
-    def get_mothod(self, obj):
-        return '카카오페이'
-    def get_payment_datetime(self, obj):
-        return '2025-07-01 10:30:00'
+    def get_touched_ticket_state(self, obj):
+        return obj.touched_ticket_state
     
-    # 결제정보: 입금 대기
-    def get_deposit_account(self, obj):
-        return "신한 100-123-123456" if obj.type == 'buy_ticket' and obj.status == 'in_progress' else None
-    def get_deposit_deadline(self, obj):
-        return "2025-07-02 00:00:00" if obj.type == 'buy_ticket' and obj.status == 'in_progress' else None
+    def get_transfer_ticket_id(self, obj):
+        return obj.transfer_ticket_id
     
-    # 결제정보: 양도 완료
-    def get_transfer_finished_datetime(self, obj):
-        transfer_ticket_id=self.get_transfer_ticket_id(obj)
-        if transfer_ticket_id:
-            transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
-            return transfer_ticket.finished_datetime
-        else:
-            return None
-    
-    # 결제정보: 환불
-    def get_cancel_request_datetime(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        return nft_ticket.cancel_request_datetime
-    def get_cancel_request_reason(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        return nft_ticket.cancel_request_reason
-    
-    def get_refund_finish_datetime(self, obj):
-        return "2025-07-02 00:00:00" if obj.type in ['cancel_ticket', 'sell_transfer_ticket'] and obj.status == 'completed' else None
+    def get_payment_info(self, obj):
+        # FIXME: 결제 정보 반환 (일단 하드코딩으로 반환)
+        # ticket_payment_info = obj.payment_info
+        # transfer_ticket = get_objects_or_404(TransferTicket, obj.transfer_ticket_id)
+        # transfer_buyer_payment_info = transfer_ticket.buyer_payment_info
+        # transfer_seller_payment_info = transfer_ticket.refund_records
+        return {
+            # 주문번호 / 결제 금액 / 결제 방법 / 거래일 / (입금계좌) / (입금마감) / (원 구매일)
+            "payment_number": 'ORD202506201430001',
+            "price": 130000,
+            "mothod": '카카오페이',
+            "payment_datetime": '2025-07-01 10:30:00',
+            "deposit_account": None,
+            "deposit_deadline": None,
+        }
+
+################## 입장 API 추가 ################## 
+class VerifyEntryByNFCSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField(required=True)
+    ticket_id = serializers.CharField(required=True)
+
+class ManualVerifyInfoRequestSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField()
+    ticket_id = serializers.CharField()
+
+class ManualVerifyInfoResponseSerializer(serializers.Serializer):
+    full_name = serializers.CharField()
+    birth_date = serializers.DateField()
+    sex = serializers.CharField()
+    phone_number = serializers.CharField()
+    verification_level = serializers.CharField()
+
+class ManualVerifyCheckRequestSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField()
+    ticket_id = serializers.CharField()
+    validator_auth_code = serializers.CharField()
+
+class ManualVerifyCheckResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+
+################################################## 
