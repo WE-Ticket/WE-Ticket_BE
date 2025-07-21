@@ -205,6 +205,10 @@ class TicketCreateView(views.APIView):
                     user=user,
                     performance_session=session,
                     seat=seat,
+<<<<<<< HEAD
+=======
+                    # payment_info=data.get('payment_info', {}),
+>>>>>>> 9edf4a50208d032c2a4f4f3691c188d842ec1e6b
                     transaction_hash=tx_hash,
                     nft_token_id=token_id,
                     nft_status='issued'
@@ -366,16 +370,16 @@ class TicketDetailView(views.APIView):
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
-                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
             },
-            required=["nft_ticket_id"],
-            example={"nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c"}
+            required=["ticket_id"],
+            example={"ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c"}
         )
     )
     def post(self, request, format=None):
-        nft_ticket_id = request.data.get('nft_ticket_id')
+        ticket_id = request.data.get('ticket_id')
         
-        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        nft_ticket = get_object_or_404(Ticket, ticket_id=ticket_id)
         serializer = TicketDetailSerializer(nft_ticket)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
@@ -390,19 +394,19 @@ class TicketCancelView(views.APIView):
             type=openapi.TYPE_OBJECT,
             properties={
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
-                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
                 "cancel_reason": openapi.Schema(type=openapi.TYPE_STRING),
             },
-            required=["user_id", "nft_ticket_id"],
-            example={"user_id": 1, "nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c", "cancel_reason": "개인 사유"}
+            required=["user_id", "ticket_id"],
+            example={"user_id": 1, "ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c", "cancel_reason": "개인 사유"}
         )
     )
     def post(self, request, format=None):
         user_id = int(request.data.get('user_id'))
-        nft_ticket_id = request.data.get('nft_ticket_id')
+        ticket_id = request.data.get('ticket_id')
         cancel_reason = request.data.get('cancel_reason')
         
-        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        nft_ticket = get_object_or_404(Ticket, ticket_id=ticket_id)
         
         # 티켓 주인이 아니거나, 이미 비활성화된 티켓이면 403 FORBIDDEN
         if user_id != nft_ticket.user.user_id:

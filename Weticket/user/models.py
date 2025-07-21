@@ -27,7 +27,7 @@ class User(models.Model):
     )
     did = models.CharField(max_length=255, unique=True, null=True, blank=True) # 추가
     # 필수 수집 정보
-    ci = models.CharField(max_length=100, null=True, blank=True)
+    # ci = models.CharField(max_length=100, null=True, blank=True)
     full_name = models.CharField(max_length=10, null=True, blank=True)
     phone_number = models.CharField(max_length=20, null=True, blank=True)
     last_verification_datetime = models.DateTimeField(null=True, blank=True)
@@ -47,7 +47,7 @@ class User(models.Model):
         db_table = 'users'
 
     def __str__(self):
-        return self.login_id
+        return f"{self.user_id} - {self.login_id}"
     
 # 인증 시도
 class UserVerificationAttempt(models.Model):
@@ -72,7 +72,7 @@ class UserVerificationAttempt(models.Model):
         db_table = 'user_verification_attempts'
 
     def __str__(self):
-        return f'attempt by user {self.user.user_id}'
+        return f'{self.verification_attempt_id} - attempt by user {self.user.user_id}'
     
 class UserAgreement(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='agreements')
@@ -103,4 +103,4 @@ class AgencyUser(models.Model):
         db_table = 'agency_users'
 
     def __str__(self):
-        return self.login_id
+        return f"{self.agency_user_id} - {self.login_id}"

@@ -288,29 +288,29 @@ class TransferTicketRegisterView(views.APIView):
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
-                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
                 "is_public_transfer": openapi.Schema(type=openapi.TYPE_BOOLEAN),
                 "transfer_ticket_price": openapi.Schema(type=openapi.TYPE_INTEGER),
             },
-            required=["nft_ticket_id", "is_public_transfer"],
+            required=["ticket_id", "is_public_transfer"],
             example={
-                "nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c",
+                "ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c",
                 "is_public_transfer": True,
                 "transfer_ticket_price": None
             }
         )
     )
     def post(self, request, format=None):
-        nft_ticket_id = request.data.get('nft_ticket_id')
+        ticket_id = request.data.get('ticket_id')
         is_public_transfer = request.data.get('is_public_transfer')
         transfer_ticket_price = request.data.get('transfer_ticket_price')
         
-        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        nft_ticket = get_object_or_404(Ticket, ticket_id=ticket_id)
         if not transfer_ticket_price: # 양도 가격 입력X면 정가로 세팅
             transfer_ticket_price = nft_ticket.seat.seat_pricing.price
         
-        if TransferTicket.objects.filter(nft_ticket = nft_ticket_id).exists(): # 양도 등록된 적이 있으면 (취소했다 재등록)
-            transfer_ticket = TransferTicket.objects.get(nft_ticket = nft_ticket_id)
+        if TransferTicket.objects.filter(nft_ticket = ticket_id).exists(): # 양도 등록된 적이 있으면 (취소했다 재등록)
+            transfer_ticket = TransferTicket.objects.get(nft_ticket = ticket_id)
             if transfer_ticket.transfer_status == 'cancelled':
                 transfer_ticket.transfer_status = 'pending'
                 transfer_ticket.is_public_transfer = is_public_transfer
@@ -485,9 +485,11 @@ class IdentityVerificationRecordView(views.APIView):
             type=openapi.TYPE_OBJECT,
             properties={
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "verification_method": openapi.Schema(type=openapi.TYPE_STRING),
+                "is_success": openapi.Schema(type=openapi.TYPE_BOOLEAN),
                 "verification_result": openapi.Schema(type=openapi.TYPE_OBJECT, #TODO: serializer 이용해서 가독성 좋게 수정할 것
                     properties={
-                        "ci": openapi.Schema(type=openapi.TYPE_STRING),
+                        "did": openapi.Schema(type=openapi.TYPE_STRING),
                         "pid": openapi.Schema(type=openapi.TYPE_STRING),
                         "name": openapi.Schema(type=openapi.TYPE_STRING),
                         "phone": openapi.Schema(type=openapi.TYPE_STRING),
@@ -500,16 +502,18 @@ class IdentityVerificationRecordView(views.APIView):
                     }                            
                 )
             },
-            required=["user_id", "verification_result"],
+            required=["user_id", "verification_method", "is_success"],
             example={
                 "user_id":1,
-                "verification_result": {    "ci": "Suikef/4fkl32jk0skFGnlasWk…",
+                "verification_method": "comrc",
+                "is_success": True,
+                "verification_result": {    "did": "did:kr:mobileid:3Q…",
                                             "pid": "cokakao",
                                             "name": "홍길동",
                                             "phone": "010-0000-0000", 
                                             "birthday": "20021215",
                                             "sex": "M",
-                                            "provider": "cokakao",
+                                            "provider": "comrc",
                                             "address": "서울특별시 ㅇㅇ구 ㅇㅇ로 12",
                                             "copy_id": "TODO: 예시 추후 수정",
                                             "biometric_hash": "TODO: 예시 추후 수정"
@@ -519,55 +523,57 @@ class IdentityVerificationRecordView(views.APIView):
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
+        method = request.data.get('verification_method') # verification_result['pid']
+        is_success = request.data.get('is_success')
         verification_result = request.data.get('verification_result')
         
         user = get_object_or_404(User, user_id=user_id)
-        method = verification_result['pid']
-        level = 'mobile_id_totally'
-
-        #XXX: 일단은 인증 실패한 경우 고려X (2차 MVP에서 수정)
+        
+        level = 'mobile_id_totally' if is_success else ''
         
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
-            user_id = int(user_id), # 이미 int지만 API output에서도 string 말고 int로 인식되도록 형변환
+            user_id = int(user_id),
             verification_method = method,
             prev_verification_level = user.verification_level,
-            new_verification_level = level,
+            new_verification_level = level if is_success else user.verification_level,
             is_successful = True
         )
         attemp_record.save()
         
-        # 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
-        # 인증 상태, 시각 업데이트
-        user.verification_level = level
-        user.last_verification_datetime = timezone.now()
-        # 필수 수집 정보
-        user.ci = verification_result['ci']
-        user.full_name = verification_result['name']
-        user.phone_number = verification_result['phone']
-        user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()
-        user.sex = verification_result['sex']
-        user.save()
+        # (성공 시에만) 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
+        if is_success:
+            # 인증 상태, 시각 업데이트
+            user.verification_level = level
+            user.last_verification_datetime = timezone.now()
+            # 필수 수집 정보
+            user.did = verification_result['did']
+            user.full_name = verification_result['name']
+            user.phone_number = verification_result['phone']
+            user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()
+            user.sex = verification_result['sex']
+            user.save()
         
-        # 추가VC인증 기록
-        if TransferTracking.objects.filter(user__user_id=user_id).exists():
-            transfer_tracking = get_object_or_404(TransferTracking, user__user_id=user_id)
-            transfer_tracking.address = verification_result['address']
-            transfer_tracking.updated_at = timezone.now()
-            transfer_tracking.save()
-        else:
-            transfer_tracking = TransferTracking.objects.create(
-                user = user, # 이미 int지만 API output에서도 string 말고 int로 인식되도록 형변환
-                address = verification_result['address']
-            )
-            attemp_record.save()
+            # 추가VC인증 기록
+            if TransferTracking.objects.filter(user__user_id=user_id).exists():
+                transfer_tracking = get_object_or_404(TransferTracking, user__user_id=user_id)
+                transfer_tracking.address = verification_result['address']
+                transfer_tracking.updated_at = timezone.now()
+                transfer_tracking.save()
+            else:
+                transfer_tracking = TransferTracking.objects.create(
+                    user = user,
+                    address = verification_result['address']
+                )
+                attemp_record.save()
         
         return Response(
             {
-                'message': '추가VC인증 결과 저장 성공',
+                'message': '추가VC인증 결과 저장 완료',
                 'user_id': user.user_id,
+                'is_success': is_success,
                 'verification_method': method,
-                'verification_level': level,
+                'verification_level': level if is_success else user.verification_level,
             },
             status=status.HTTP_201_CREATED
         )

@@ -73,7 +73,7 @@ class Performance(models.Model):
         ]
 
     def __str__(self):
-        return self.title
+        return f"{self.performance_id} - {self.title}"
 
 # 공연 및 좌석 등급별 가격
 class SeatPricing(models.Model):
@@ -101,7 +101,7 @@ class SeatPricing(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.performance.title} - {self.seat_grade}: {self.price}원'
+        return f'{self.seat_pricing_id} - {self.performance.title} - {self.seat_grade}: {self.price}원'
 
 
 # 공연별 좌석
@@ -180,7 +180,7 @@ class PerformanceSession(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.performance.title} - {self.session_datetime}'
+        return f'{self.performance_session_id} - {self.performance.title} - {self.session_datetime}'
 
 # 출연자
 class Performer(models.Model):
@@ -192,7 +192,7 @@ class Performer(models.Model):
         db_table = 'performers'
 
     def __str__(self):
-        return self.performer_name
+        return f"{self.performer_id} - {self.performer_name}"
 
 # 공연 회차별 출연진
 class PerformanceCast(models.Model):
@@ -216,4 +216,4 @@ class PerformanceCast(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.performance_session.performance.title} - {self.performance_session.session_datetime} - {self.performer.performer_name}'
+        return f'{self.performance_cast_id} - {self.performance_session.performance.title} - {self.performance_session.session_datetime} - {self.performer.performer_name}'
