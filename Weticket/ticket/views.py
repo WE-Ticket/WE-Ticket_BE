@@ -205,10 +205,6 @@ class TicketCreateView(views.APIView):
                     user=user,
                     performance_session=session,
                     seat=seat,
-<<<<<<< HEAD
-=======
-                    # payment_info=data.get('payment_info', {}),
->>>>>>> 9edf4a50208d032c2a4f4f3691c188d842ec1e6b
                     transaction_hash=tx_hash,
                     nft_token_id=token_id,
                     nft_status='issued'
