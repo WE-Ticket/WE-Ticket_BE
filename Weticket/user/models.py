@@ -48,7 +48,7 @@ class User(models.Model):
         db_table = 'users'
 
     def __str__(self):
-        return self.login_id
+        return f"{self.user_id} - {self.login_id}"
     
 # 인증 시도
 class UserVerificationAttempt(models.Model):
@@ -73,7 +73,7 @@ class UserVerificationAttempt(models.Model):
         db_table = 'user_verification_attempts'
 
     def __str__(self):
-        return f'attempt by user {self.user.user_id}'
+        return f'{self.verification_attempt_id} - attempt by user {self.user.user_id}'
     
 class UserAgreement(models.Model):
     TERM_TYPE_CHOICES = [
@@ -114,4 +114,4 @@ class AgencyUser(models.Model):
         db_table = 'agency_users'
 
     def __str__(self):
-        return self.login_id
+        return f"{self.agency_user_id} - {self.login_id}"
