@@ -133,13 +133,15 @@ class SeatZoneLayoutView(views.APIView):
                     seat_status = 'reserved' if is_reserved else seat_obj.reservation_status
                     row_list.append({
                         "seat_id" : seat_obj.seat_id,
-                        "seat_number": seat_name,
+                        "seat_row" : row,
+                        "seat_column": col,
                         "reservation_status": seat_status
                     })
                 else:
                     row_list.append({
                         "seat_id" : seat_obj.seat_id,
-                        "seat_number": seat_name,
+                        "seat_row" : row,
+                        "seat_column": col,
                         "reservation_status": "not_exist"
                     })
             seat_layout.append({
@@ -180,6 +182,7 @@ class TicketCreateView(views.APIView):
             performance_id = session.performance.performance_id
             session_id = session.performance_session_id
             seat_number = seat.seat_number
+            row, col = parse_seat_number(seat_number)
             price = seat.seat_pricing.price
             datetime_ts = int(session.session_datetime.timestamp())
 
@@ -230,7 +233,8 @@ class TicketCreateView(views.APIView):
 
                 # 좌석 관련
                 "seat_zone" : seat.seat_zone,
-                "seat_number" : seat.seat_number,
+                "seat_row": row,
+                "seat_column" : col,
                 "seat_grade": seat.seat_pricing.seat_grade,
 
                 # 블록체인 관련
@@ -259,7 +263,7 @@ class TicketMintCallbackView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         try:
-            ticket = Ticket.objects.get(nft_token_id=token_id)
+            ticket = Ticket.objects.get(nft_token_id=token_id, is_disabled=False)
             if not ticket:
                 return Response({"error": "nft 토큰 id에 맞는 티켓이 없습니다."}, status=status.HTTP_404_NOT_FOUND)
         except Ticket.DoesNotExist:

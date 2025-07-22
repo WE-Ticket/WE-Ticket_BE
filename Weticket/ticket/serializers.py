@@ -6,6 +6,7 @@ from django.utils.timezone import localtime
 from django.utils.dateparse import parse_datetime
 from transfer.models import TransferTicket
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 class SeatSerializer(serializers.ModelSerializer):
     class Meta:
@@ -53,6 +54,7 @@ class SeatPricingSimpleSerializer(serializers.ModelSerializer):
         model = SeatPricing
         fields = ['seat_grade', 'price']
 
+
 class PerformanceScheduleSerializer(serializers.ModelSerializer):
     performer_name = serializers.SerializerMethodField()
     sessions = serializers.SerializerMethodField()
@@ -76,10 +78,11 @@ class PerformanceScheduleSerializer(serializers.ModelSerializer):
 class PerformanceSessionSerializer(serializers.ModelSerializer):
     remaining_seats = serializers.SerializerMethodField()
     session_datetime = serializers.SerializerMethodField()
+    is_available = serializers.SerializerMethodField()
 
     class Meta:
         model = PerformanceSession
-        fields = ['performance_session_id', 'session_datetime', 'remaining_seats']
+        fields = ['performance_session_id', 'session_datetime', 'remaining_seats', 'is_available']
 
     def get_remaining_seats(self, obj):
         total_seats = Seat.objects.filter(seat_pricing__performance=obj.performance, performance_session=obj).count()
@@ -89,6 +92,15 @@ class PerformanceSessionSerializer(serializers.ModelSerializer):
     def get_session_datetime(self, obj):
         dt = localtime(obj.session_datetime).replace(tzinfo=None)
         return dt.isoformat(sep=' ', timespec='seconds')
+    
+    def get_is_available(self, obj):
+        now = timezone.now()
+        if obj.session_datetime < now:
+            return False
+        return Seat.objects.filter(
+            performance_session=obj,
+            reservation_status='available'
+        ).exists()
 
 class TicketCreateSerializer(serializers.Serializer):
     performance_session_id = serializers.IntegerField()
