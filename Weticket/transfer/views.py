@@ -13,7 +13,7 @@ import random
 from django.utils.dateparse import parse_date
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
-from ticket.blockchain_service import transfer_ticket
+from ticket.blockchain_service import transfer_process_ticket
 import os
 # Create your views here.
 def create_unique_code():
@@ -457,13 +457,9 @@ class TransferTicketProcessView(views.APIView):
         buyer_user_id = request.data.get('buyer_user_id')
         
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
-        print(f"1. transfer_ticket 완료")
         old_nft_ticket = transfer_ticket.nft_ticket
-        print(f"2. old_nft_ticket 완료")
         seller = old_nft_ticket.user
-        print(f"3. seller 완료")
         buyer = get_object_or_404(User, user_id=buyer_user_id)
-        print(f"4. buyer 완료")
         
         try:
             # NFT 양도 시도 → 트랜잭션 해시 받음
@@ -475,7 +471,7 @@ class TransferTicketProcessView(views.APIView):
             print(f"to_did: {to_did}")
             to_address = os.getenv("TO_ADDRESS")
             print(f"to_address: {to_address}")
-            tx_hash = transfer_ticket(token_id, from_did, to_did, to_address)
+            tx_hash = transfer_process_ticket(token_id, from_did, to_did, to_address)
 
             # DB 업데이트: 기존 티켓 비활성화
             old_nft_ticket.is_disabled = True
