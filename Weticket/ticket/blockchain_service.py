@@ -99,7 +99,7 @@ def get_token_uri(token_id: int):
         raise e
 
 
-def transfer_process_ticket(token_id, from_did, to_did, to_address):
+def transfer_ticket_process(token_id, from_did, to_did, to_address):
     """
     NFT 토큰 전송 함수
     :param from_address: 보내는 사람 주소 (내 지갑)

@@ -13,7 +13,7 @@ import random
 from django.utils.dateparse import parse_date
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
-from ticket.blockchain_service import transfer_process_ticket
+from ticket.blockchain_service import transfer_ticket_process
 import os
 # Create your views here.
 def create_unique_code():
@@ -471,8 +471,9 @@ class TransferTicketProcessView(views.APIView):
             print(f"to_did: {to_did}")
             to_address = os.getenv("TO_ADDRESS")
             print(f"to_address: {to_address}")
-            tx_hash = transfer_process_ticket(token_id, from_did, to_did, to_address)
-
+            tx_hash = transfer_ticket_process(token_id, from_did, to_did, to_address)
+            print(f"블록체인 함수 완료 - tx_hash: {tx_hash}")
+            
             # DB 업데이트: 기존 티켓 비활성화
             old_nft_ticket.is_disabled = True
             old_nft_ticket.save()
@@ -481,7 +482,7 @@ class TransferTicketProcessView(views.APIView):
             # DB 업데이트: 새 티켓 추가
             new_nft_ticket = Ticket.objects.create(
                 user=buyer,
-                performance_session=old_nft_ticket.session,
+                performance_session=old_nft_ticket.performance_session,
                 seat=old_nft_ticket.seat,
                 payment_info=data.get('payment_info', {}),
                 transaction_hash=tx_hash,
