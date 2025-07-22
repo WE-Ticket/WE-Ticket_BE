@@ -464,6 +464,7 @@ class VerifyEntryByNFCView(views.APIView):
 
             # 블록체인 검증 로직
             did = get_did_by_token_id(ticket.nft_token_id)
+            print("did 조회 완료:", did) # test 후 삭제할 것
             # TODO: 영지식 검증?
 
             # 성공 시 입장 처리
