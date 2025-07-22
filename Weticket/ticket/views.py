@@ -344,21 +344,18 @@ class PaymentHistoryView(views.APIView):
         start_date = request.data.get('start_date')
         end_date = request.data.get('end_date')
         
-        user = get_object_or_404(User, user_id=user_id)
-        
-        payment_history = Payment.objects.filter(
+        payment_history = Ticket.objects.filter(
             user__user_id = user_id
         )
-        # return Response({"data":payment_history.count}, status=status.HTTP_200_OK)
         # 타입 필터
         if payment_type:
-            payment_history = payment_history.filter(type=payment_type)
+            payment_history = payment_history.filter(payment__type=payment_type)
         
         # 기간 필터
         if start_date:
-            payment_history = payment_history.filter(created_at__gte=parse_date(start_date))
+            payment_history = payment_history.filter(payment__created_at__gte=parse_date(start_date))
         if end_date:
-            payment_history = payment_history.filter(created_at__lte=parse_date(end_date))
+            payment_history = payment_history.filter(payment__created_at__lte=parse_date(end_date))
         
         serializer = PaymentHistorySerializer(payment_history, many=True)
         data = serializer.data

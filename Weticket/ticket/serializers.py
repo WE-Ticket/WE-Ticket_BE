@@ -323,7 +323,11 @@ class PaymentHistorySerializer(serializers.ModelSerializer):
     venue_name = serializers.SerializerMethodField()
     seat_number = serializers.SerializerMethodField()
     
-    ticket_id = serializers.SerializerMethodField()
+    payment_id = serializers.SerializerMethodField()
+    payment_type = serializers.SerializerMethodField()
+    payment_status = serializers.SerializerMethodField()
+    payment_created_at = serializers.SerializerMethodField()
+    
     transfer_ticket_id = serializers.SerializerMethodField()
     
     # 결제정보: 공통
@@ -340,17 +344,15 @@ class PaymentHistorySerializer(serializers.ModelSerializer):
     transfer_finished_datetime = serializers.SerializerMethodField()
 
     # 결제정보: 환불
-    cancel_request_datetime = serializers.SerializerMethodField()
-    cancel_request_reason = serializers.SerializerMethodField()
     refund_finish_datetime = serializers.SerializerMethodField()
     
     class Meta:
-        model = Payment
+        model = Ticket
         fields = [
             'payment_id',
-            'type',
-            'status',
-            'created_at',
+            'payment_type',
+            'payment_status',
+            'payment_created_at',
             
             'ticket_id',
             'transfer_ticket_id', # (양도 구매/판매면) 양도 티켓 id
@@ -381,50 +383,53 @@ class PaymentHistorySerializer(serializers.ModelSerializer):
             "cancel_request_reason",
             "refund_finish_datetime",
         ]
+        
+    def get_payment_id(self, obj): 
+        payment = obj.payment
+        return payment.payment_id if payment else None
     
-    def get_ticket_id(self, obj):
-        ticket = obj.ticket.all() # Payment -> Ticket 역참조
-        return ticket.first().ticket_id if ticket.exists() else None 
-
+    def get_payment_type(self, obj): 
+        payment = obj.payment
+        return payment.type if payment else None
+    
+    def get_payment_status(self, obj): 
+        payment = obj.payment
+        return payment.status if payment else None
+    
+    def get_payment_created_at(self, obj): 
+        payment = obj.payment
+        return payment.created_at if payment else None
+    
     def get_transfer_ticket_id(self, obj):
-        transfer_ticket = obj.seller_transferticket.all() # Payment -> TransferTicket 역참조
-        if not transfer_ticket.exists():
-            transfer_ticket = obj.buyer_transferticket.all() # Payment -> TransferTicket 역참조
+        transfer_ticket = obj.transfer_tickets.all() # Ticket -> TransferTicket 역참조
         return transfer_ticket.first().transfer_ticket_id if transfer_ticket.exists() else None
     
     def get_performance_id(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        performance = nft_ticket.performance_session.performance
+        performance = obj.performance_session.performance
         return performance.performance_id
         
     def get_performance_main_image(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        performance = nft_ticket.performance_session.performance
+        performance = obj.performance_session.performance
         return performance.main_image if performance.main_image else None
     
     def get_performance_title(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        performance = nft_ticket.performance_session.performance
+        performance = obj.performance_session.performance
         return performance.title
 
     def get_performer_name(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        performance = nft_ticket.performance_session.performance
+        performance = obj.performance_session.performance
         return performance.performer.performer_name if performance.performer else None
 
     def get_session_datetime(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        session = nft_ticket.performance_session
+        session = obj.performance_session
         return session.session_datetime
         
     def get_venue_name(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        performance = nft_ticket.performance_session.performance
+        performance = obj.performance_session.performance
         return performance.venue_name
     
     def get_seat_number(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        seat = nft_ticket.seat
+        seat = obj.seat
         return seat.seat_number
     
     # FIXME: 결제정보 하드코딩. PG사 연결 후 수정
@@ -440,9 +445,13 @@ class PaymentHistorySerializer(serializers.ModelSerializer):
     
     # 결제정보: 입금 대기
     def get_deposit_account(self, obj):
-        return "신한 100-123-123456" if obj.type == 'buy_ticket' and obj.status == 'in_progress' else None
+        payment = obj.payment
+        if not payment: return None
+        return "신한 100-123-123456" if payment.type == 'buy_ticket' and payment.status == 'in_progress' else None
     def get_deposit_deadline(self, obj):
-        return "2025-07-02 00:00:00" if obj.type == 'buy_ticket' and obj.status == 'in_progress' else None
+        payment = obj.payment
+        if not payment: return None
+        return "2025-07-02 00:00:00" if payment.type == 'buy_ticket' and payment.status == 'in_progress' else None
     
     # 결제정보: 양도 완료
     def get_transfer_finished_datetime(self, obj):
@@ -454,15 +463,15 @@ class PaymentHistorySerializer(serializers.ModelSerializer):
             return None
     
     # 결제정보: 환불
-    def get_cancel_request_datetime(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        return nft_ticket.cancel_request_datetime
-    def get_cancel_request_reason(self, obj):
-        nft_ticket = get_object_or_404(Ticket, ticket_id=self.get_ticket_id(obj))
-        return nft_ticket.cancel_request_reason
+    # def get_cancel_request_datetime(self, obj):
+    #     return obj.cancel_request_datetime
+    # def get_cancel_request_reason(self, obj):
+    #     return obj.cancel_request_reason
     
-    def get_refund_finish_datetime(self, obj):
-        return "2025-07-02 00:00:00" if obj.type in ['cancel_ticket', 'sell_transfer_ticket'] and obj.status == 'completed' else None
+    def get_refund_finish_datetime(self, obj): 
+        payment = obj.payment
+        if not payment: return None
+        return "2025-07-02 00:00:00" if payment.type in ['cancel_ticket', 'sell_transfer_ticket'] and payment.status == 'completed' else None
 
 ################## 입장 API 추가 ################## 
 class VerifyEntryByNFCSerializer(serializers.Serializer):
