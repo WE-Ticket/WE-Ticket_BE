@@ -467,11 +467,13 @@ class TransferTicketProcessView(views.APIView):
             from_did = seller.did
             to_did = buyer.did
             to_address = os.getenv("TO_ADDRESS")
+            print("transfer_ticket 함수 파라미터: ", [token_id, from_did, to_did, to_address].join("\t"))
             tx_hash = transfer_ticket(token_id, from_did, to_did, to_address)
 
             # DB 업데이트: 기존 티켓 비활성화
             old_nft_ticket.is_disabled = True
             old_nft_ticket.save()
+            print("DB 업데이트: 기존 티켓 비활성화")
             
             # DB 업데이트: 새 티켓 추가
             new_nft_ticket = Ticket.objects.create(
@@ -484,11 +486,13 @@ class TransferTicketProcessView(views.APIView):
                 nft_status='minted'
             )
             new_nft_ticket.save()
+            print("DB 업데이트: 새 티켓 추가")
             
             # DB 업데이트: 양도 완료
             transfer_ticket.transfer_status = 'completed'
             transfer_ticket.finished_datetime = timezone.now()
             transfer_ticket.save()
+            print("DB 업데이트: 양도 완료")
             
         except Exception as e:
             print(f"NFT 양도 실패: {e}")
