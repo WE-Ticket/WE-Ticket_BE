@@ -7,6 +7,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('user', '0008_user_term_type'),
+        # ('user', '0001_initial'),
     ]
 
     operations = [

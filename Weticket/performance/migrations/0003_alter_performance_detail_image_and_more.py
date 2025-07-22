@@ -11,6 +11,11 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.AlterField(
+            model_name='performer',
+            name='profile_image',
+            field=models.URLField(blank=True, null=True),
+        ),
+        migrations.AlterField(
             model_name='performance',
             name='detail_image',
             field=models.URLField(blank=True, null=True),

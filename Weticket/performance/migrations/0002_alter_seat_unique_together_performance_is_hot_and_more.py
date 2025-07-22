@@ -53,8 +53,13 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='performer',
             name='profile_image',
-            field=models.TextField(blank=True, null=True),
+            field=models.URLField(blank=True, null=True),
         ),
+        # migrations.AlterField(
+        #     model_name='performer',
+        #     name='profile_image',
+        #     field=models.TextField(blank=True, null=True),
+        # ),
         migrations.AlterField(
             model_name='seat',
             name='seat_number',
