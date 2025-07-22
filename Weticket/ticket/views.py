@@ -212,8 +212,7 @@ class TicketCreateView(views.APIView):
                     seat=seat,
                     transaction_hash=tx_hash,
                     nft_token_id=token_id,
-                    nft_status='issued',
-                    nft_created_datetime = timezone.now()
+                    nft_status='issued'
                 )
 
             except Exception as e:
