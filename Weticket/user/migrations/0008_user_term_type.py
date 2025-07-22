@@ -15,13 +15,4 @@ class Migration(migrations.Migration):
             name='term_type',
             field=models.CharField(blank=True, max_length=50, null=True),
         ),
-        migrations.RemoveField(
-            model_name='user',
-            name='term_type',
-        ),
-        migrations.AlterField(
-            model_name='useragreement',
-            name='term_type',
-            field=models.CharField(max_length=50),
-        ),
     ]

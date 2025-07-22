@@ -9,11 +9,6 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AlterField(
-            model_name='user',
-            name='profile_image',
-            field=models.URLField(blank=True, null=True),
-        ),
         migrations.CreateModel(
             name='UserAgreement',
             fields=[
