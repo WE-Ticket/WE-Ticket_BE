@@ -467,7 +467,7 @@ class TransferTicketProcessView(views.APIView):
             from_did = seller.did
             to_did = buyer.did
             to_address = os.getenv("TO_ADDRESS")
-            print("transfer_ticket 함수 파라미터: ", [token_id, from_did, to_did, to_address].join("\t"))
+            print(f"token_id: {token_id}\nfrom_did: {from_did}\nto_did: {to_did}\nto_address: {to_address}")
             tx_hash = transfer_ticket(token_id, from_did, to_did, to_address)
 
             # DB 업데이트: 기존 티켓 비활성화
