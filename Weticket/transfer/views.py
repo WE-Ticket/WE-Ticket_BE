@@ -457,17 +457,24 @@ class TransferTicketProcessView(views.APIView):
         buyer_user_id = request.data.get('buyer_user_id')
         
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
+        print(f"1. transfer_ticket 완료")
         old_nft_ticket = transfer_ticket.nft_ticket
+        print(f"2. old_nft_ticket 완료")
         seller = old_nft_ticket.user
+        print(f"3. seller 완료")
         buyer = get_object_or_404(User, user_id=buyer_user_id)
+        print(f"4. buyer 완료")
         
         try:
             # NFT 양도 시도 → 트랜잭션 해시 받음
             token_id = old_nft_ticket.nft_token_id
+            print(f"token_id: {token_id}")
             from_did = seller.did
+            print(f"from_did: {from_did}")
             to_did = buyer.did
+            print(f"to_did: {to_did}")
             to_address = os.getenv("TO_ADDRESS")
-            print(f"token_id: {token_id}\nfrom_did: {from_did}\nto_did: {to_did}\nto_address: {to_address}")
+            print(f"to_address: {to_address}")
             tx_hash = transfer_ticket(token_id, from_did, to_did, to_address)
 
             # DB 업데이트: 기존 티켓 비활성화
