@@ -2,10 +2,6 @@ from rest_framework import serializers
 from .models import *
 from ticket.models import *
 
-
-TERM_TYPE_CHOICES = UserAgreement.TERM_TYPE_CHOICES
-TERM_TYPE_KEYS = [choice[0] for choice in TERM_TYPE_CHOICES]
-
 class UserAgreementSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserAgreement
@@ -34,15 +30,15 @@ class SignUpSerializer(serializers.ModelSerializer):
         return data
 
     def create(self, validated_data):
-        agreements_data = validated_data.pop('agreements')
+        agreements_data = validated_data.pop('agreements', [])
         user = User.objects.create(**validated_data)
 
         for agreement in agreements_data:
             UserAgreement.objects.create(
                 user=user,
-                term_type=agreement['termType'],
-                agreed=agreement['agreed'],
-                agreed_at=agreement['agreedAt']
+                term_type=agreement.get('term_type'),
+                agreed=agreement.get('agreed'),
+                agreed_at=agreement.get('agreed_at')
             )
 
         return user

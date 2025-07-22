@@ -281,7 +281,7 @@ class MyTransferableTicketSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
         fields = [
-            'nft_ticket_id',
+            'ticket_id',
             
             'performance_id',
             'performance_main_image', # 공연 포스터/썸네일

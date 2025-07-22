@@ -25,10 +25,9 @@ class User(models.Model):
         choices=IDENTITY_VERIFICATION_LEVEL,
         default='none'
     )
-    term_type = models.CharField(max_length=50, null=True, blank=True) # 수정
     did = models.CharField(max_length=255, unique=True, null=True, blank=True) # 추가
     # 필수 수집 정보
-    ci = models.CharField(max_length=100, null=True, blank=True)
+    # ci = models.CharField(max_length=100, null=True, blank=True)
     full_name = models.CharField(max_length=10, null=True, blank=True)
     phone_number = models.CharField(max_length=20, null=True, blank=True)
     last_verification_datetime = models.DateTimeField(null=True, blank=True)
@@ -39,7 +38,7 @@ class User(models.Model):
     push_notification_enabled = models.BooleanField(default=True)
     message_notification_enabled = models.BooleanField(default=True)
 
-    profile_image = models.TextField(null=True, blank=True)
+    profile_image = models.URLField(blank=True, null=True)
     wallet_address = models.CharField(max_length=42, blank=True, null=True) # 블록체인 지갑 주소 추가
     
     created_at = models.DateTimeField(default=timezone.now)
@@ -48,7 +47,7 @@ class User(models.Model):
         db_table = 'users'
 
     def __str__(self):
-        return self.login_id
+        return f"{self.user_id} - {self.login_id}"
     
 # 인증 시도
 class UserVerificationAttempt(models.Model):
@@ -73,27 +72,17 @@ class UserVerificationAttempt(models.Model):
         db_table = 'user_verification_attempts'
 
     def __str__(self):
-        return f'attempt by user {self.user.user_id}'
+        return f'{self.verification_attempt_id} - attempt by user {self.user.user_id}'
     
 class UserAgreement(models.Model):
-    TERM_TYPE_CHOICES = [
-        ('SERVICE_TERMS', '서비스 이용약관'),
-        ('PRIVACY_POLICY', '개인정보 처리방침'),
-        # 필요한 항목은 여기 추가 가능
-    ]
-
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='agreements')
-    term_type = models.CharField(max_length=50, choices=TERM_TYPE_CHOICES)
+    term_type = models.CharField(max_length=50)
     agreed = models.BooleanField(default=False)
     agreed_at = models.DateField()
 
-    @classmethod
-    def get_term_type_keys(cls):
-        return [key for key, _ in cls.TERM_TYPE_CHOICES]
-
     class Meta:
         db_table = 'user_agreements'
-        unique_together = ('user', 'term_type')  # 사용자당 약관 1개만 저장되도록
+        unique_together = ('user', 'term_type')
 
     def __str__(self):
         return f"{self.user.login_id} - {self.term_type} ({'동의' if self.agreed else '비동의'})"
@@ -114,4 +103,4 @@ class AgencyUser(models.Model):
         db_table = 'agency_users'
 
     def __str__(self):
-        return self.login_id
+        return f"{self.agency_user_id} - {self.login_id}"

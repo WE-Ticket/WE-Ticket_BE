@@ -17,7 +17,9 @@ from .blockchain_service import mint_ticket, get_did_by_token_id
 import time
 from django.utils import timezone
 import os
+from dotenv import load_dotenv
 
+load_dotenv()
 # Create your views here.
 class PerformanceScheduleView(views.APIView):
     """
@@ -207,7 +209,7 @@ class TicketCreateView(views.APIView):
                     seat=seat,
                     transaction_hash=tx_hash,
                     nft_token_id=token_id,
-                    nft_status='minted'
+                    nft_status='issued'
                 )
 
             except Exception as e:
@@ -260,11 +262,6 @@ class TicketMintCallbackView(views.APIView):
             ticket = Ticket.objects.get(nft_token_id=token_id)
             if not ticket:
                 return Response({"error": "nft 토큰 id에 맞는 티켓이 없습니다."}, status=status.HTTP_404_NOT_FOUND)
-            
-            # 티켓 정보 업데이트
-            ticket.transaction_hash = tx_hash
-            ticket.nft_status = 'issued'
-            ticket.save()
         except Ticket.DoesNotExist:
             return Response({"error": "Ticket not found"}, status=status.HTTP_404_NOT_FOUND)
 
@@ -371,16 +368,16 @@ class TicketDetailView(views.APIView):
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
-                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
             },
-            required=["nft_ticket_id"],
-            example={"nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c"}
+            required=["ticket_id"],
+            example={"ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c"}
         )
     )
     def post(self, request, format=None):
-        nft_ticket_id = request.data.get('nft_ticket_id')
+        ticket_id = request.data.get('ticket_id')
         
-        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        nft_ticket = get_object_or_404(Ticket, ticket_id=ticket_id)
         serializer = TicketDetailSerializer(nft_ticket)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
@@ -395,19 +392,19 @@ class TicketCancelView(views.APIView):
             type=openapi.TYPE_OBJECT,
             properties={
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
-                "nft_ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
+                "ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
                 "cancel_reason": openapi.Schema(type=openapi.TYPE_STRING),
             },
-            required=["user_id", "nft_ticket_id"],
-            example={"user_id": 1, "nft_ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c", "cancel_reason": "개인 사유"}
+            required=["user_id", "ticket_id"],
+            example={"user_id": 1, "ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c", "cancel_reason": "개인 사유"}
         )
     )
     def post(self, request, format=None):
         user_id = int(request.data.get('user_id'))
-        nft_ticket_id = request.data.get('nft_ticket_id')
+        ticket_id = request.data.get('ticket_id')
         cancel_reason = request.data.get('cancel_reason')
         
-        nft_ticket = get_object_or_404(Ticket, nft_ticket_id=nft_ticket_id)
+        nft_ticket = get_object_or_404(Ticket, ticket_id=ticket_id)
         
         # 티켓 주인이 아니거나, 이미 비활성화된 티켓이면 403 FORBIDDEN
         if user_id != nft_ticket.user.user_id:
