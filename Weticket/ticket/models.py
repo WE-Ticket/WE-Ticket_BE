@@ -9,6 +9,7 @@ class Ticket(models.Model):
     user = models.ForeignKey('user.User', on_delete=models.SET_NULL, null=True, blank=True)
     transaction_hash = models.CharField(max_length=255, null=True, blank=True)
     nft_token_uri = models.URLField(null=True, blank=True)
+    nft_created_datetime = models.DateTimeField(null=True, blank=True)
     performance_session = models.ForeignKey(
         'performance.PerformanceSession',
         on_delete=models.CASCADE,

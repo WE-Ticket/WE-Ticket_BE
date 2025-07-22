@@ -481,7 +481,8 @@ class TransferTicketProcessView(views.APIView):
                 payment_info=data.get('payment_info', {}),
                 transaction_hash=tx_hash,
                 nft_token_id=token_id,
-                nft_status='minted'
+                nft_status='minted',
+                nft_created_datetime = old_nft_ticket.nft_created_datetime
             )
             new_nft_ticket.save()
             

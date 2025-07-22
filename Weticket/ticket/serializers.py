@@ -180,7 +180,9 @@ class TicketDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
         fields = [
-            'ticket_id', #XXX: 티켓 고유번호가 이게 맞아? (nft token id)
+            'ticket_id',
+            'nft_token_id',
+            
             'performance_id',
             'performance_main_image', # 공연 포스터/썸네일
             'performance_title', # 공연 이름
@@ -193,7 +195,7 @@ class TicketDetailSerializer(serializers.ModelSerializer):
             'seat_grade', # 좌석 등급
             'seat_price', # 원래 가격
             'ticket_status',
-            'created_at', # 티켓 발행 일시 #XXX: 양도 이행 구현 후 created_at 필드가 발행일시 의미하는 게 맞는지 점검
+            'nft_created_datetime', # 티켓 발행 일시
             'transfer_history', # 소유권 이력 #TODO: 블록체인에 기록된 거 불러오기
         ]
     
