@@ -130,3 +130,15 @@ def transfer_ticket(token_id, from_did, to_did, to_address):
         return tx_hash.hex()
     except Exception as e:
         raise e
+
+def get_did_by_token_id(token_id):
+    """
+    NFT 토큰 소유자의 DID를 불러오는 함수
+    """
+    try:
+        did = contract.functions.getDID(token_id).call()
+        print(f"토큰 {token_id}의 현재 소유자 DID: {did}")
+        return did
+    except Exception as e:
+        print(f"토큰 {token_id}의 DID 조회 실패: {e}")
+        raise e

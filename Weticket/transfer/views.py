@@ -13,7 +13,8 @@ import random
 from django.utils.dateparse import parse_date
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
-
+from ticket.blockchain_service import transfer_ticket
+import os
 # Create your views here.
 def create_unique_code():
     """16자리 대문자 알파벳 고유번호 생성"""
@@ -438,7 +439,7 @@ class TransferTicketTogglePublicView(views.APIView):
 
 class TransferTicketProcessView(views.APIView):
     """
-    양도 이행
+    양도 이행 요청 API
     """
     @swagger_auto_schema(
         request_body=openapi.Schema(
@@ -457,21 +458,42 @@ class TransferTicketProcessView(views.APIView):
         
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
         old_nft_ticket = transfer_ticket.nft_ticket
+        seller = old_nft_ticket.user
+        buyer = get_object_or_404(User, user_id=buyer_user_id)
         
-        # TODO: 양도 이행 (순서 바꿀 수 있음)
+        try:
+            # NFT 양도 시도 → 트랜잭션 해시 받음
+            token_id = old_nft_ticket.nft_token_id
+            from_did = seller.did
+            to_did = buyer.did
+            to_address = os.getenv("TO_ADDRESS")
+            tx_hash = transfer_ticket(token_id, from_did, to_did, to_address)
 
-        # DB 업데이트: 기존 티켓 비활성화
-        old_nft_ticket.is_disabled = True
-        old_nft_ticket.save()
-        
-        # DB 업데이트: 새 티켓 발급
-        # TODO: 새 티켓 발급 (DB에 새 티켓 삽입까지)
-        
-        # DB 업데이트: 양도 완료
-        transfer_ticket.transfer_status = 'completed'
-        transfer_ticket.finished_datetime = timezone.now()
-        transfer_ticket.save()
-        
+            # DB 업데이트: 기존 티켓 비활성화
+            old_nft_ticket.is_disabled = True
+            old_nft_ticket.save()
+            
+            # DB 업데이트: 새 티켓 추가
+            new_nft_ticket = Ticket.objects.create(
+                user=buyer,
+                performance_session=old_nft_ticket.session,
+                seat=old_nft_ticket.seat,
+                payment_info=data.get('payment_info', {}),
+                transaction_hash=tx_hash,
+                nft_token_id=token_id,
+                nft_status='minted'
+            )
+            new_nft_ticket.save()
+            
+            # DB 업데이트: 양도 완료
+            transfer_ticket.transfer_status = 'completed'
+            transfer_ticket.finished_datetime = timezone.now()
+            transfer_ticket.save()
+            
+        except Exception as e:
+            print(f"NFT 양도 실패: {e}")
+            return Response({"error": "NFT 양도 실패"}, status=status.HTTP_400_BAD_REQUEST)
+
         serializer = TransferTicketProcessSerializer(transfer_ticket)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)

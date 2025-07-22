@@ -13,7 +13,7 @@ from drf_yasg import openapi
 from django.db.models import Case, When, Value, CharField, IntegerField, Exists, OuterRef, Subquery
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from .blockchain_service import mint_ticket
+from .blockchain_service import mint_ticket, get_did_by_token_id
 import time
 from django.utils import timezone
 import os
@@ -461,7 +461,9 @@ class VerifyEntryByNFCView(views.APIView):
             if ticket.user != user:
                 return Response({"success": False, "message": "티켓과 유저 정보가 일치하지 않습니다."}, status=status.HTTP_403_FORBIDDEN)
 
-            # 블록체인 검증 로직 삽입
+            # 블록체인 검증 로직
+            did = get_did_by_token_id(ticket.nft_token_id)
+            # TODO: 영지식 검증?
 
             # 성공 시 입장 처리
             ticket.ticket_status = 'completed'
