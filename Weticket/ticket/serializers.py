@@ -180,7 +180,9 @@ class TicketDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
         fields = [
-            'ticket_id', #XXX: 티켓 고유번호가 이게 맞아? (nft token id)
+            'ticket_id',
+            'nft_token_id',
+            
             'performance_id',
             'performance_main_image', # 공연 포스터/썸네일
             'performance_title', # 공연 이름
