@@ -295,7 +295,7 @@ class TransferTicketRegisterView(views.APIView):
             },
             required=["ticket_id", "is_public_transfer"],
             example={
-                "ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c",
+                "ticket_id": "1",
                 "is_public_transfer": True,
                 "transfer_ticket_price": None
             }
