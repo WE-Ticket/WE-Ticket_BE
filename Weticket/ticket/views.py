@@ -372,7 +372,7 @@ class TicketDetailView(views.APIView):
                 "ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
             },
             required=["ticket_id"],
-            example={"ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c"}
+            example={"ticket_id": "1"}
         )
     )
     def post(self, request, format=None):
@@ -397,7 +397,7 @@ class TicketCancelView(views.APIView):
                 "cancel_reason": openapi.Schema(type=openapi.TYPE_STRING),
             },
             required=["user_id", "ticket_id"],
-            example={"user_id": 1, "ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c", "cancel_reason": "개인 사유"}
+            example={"user_id": 1, "ticket_id": "1", "cancel_reason": "개인 사유"}
         )
     )
     def post(self, request, format=None):
