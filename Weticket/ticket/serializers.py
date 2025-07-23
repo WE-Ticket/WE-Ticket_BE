@@ -7,6 +7,9 @@ from django.utils.dateparse import parse_datetime
 from transfer.models import TransferTicket
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from .blockchain_service import get_ticket_info_by_token_id
+from datetime import datetime
+
 
 class SeatSerializer(serializers.ModelSerializer):
     class Meta:
@@ -175,6 +178,7 @@ class TicketDetailSerializer(serializers.ModelSerializer):
     seat_grade = serializers.SerializerMethodField()
     seat_price = serializers.SerializerMethodField()
     
+    nft_created_at = serializers.SerializerMethodField()
     transfer_history = serializers.SerializerMethodField()
     
     class Meta:
@@ -195,8 +199,8 @@ class TicketDetailSerializer(serializers.ModelSerializer):
             'seat_grade', # 좌석 등급
             'seat_price', # 원래 가격
             'ticket_status',
-            'created_at', # 티켓 발행 일시 #XXX: 양도 이행 구현 후 created_at 필드가 발행일시 의미하는 게 맞는지 점검
-            'transfer_history', # 소유권 이력 #TODO: 블록체인에 기록된 거 불러오기
+            'nft_created_at', # 티켓 발행 일시 (블록체인에서 불러옴)
+            'transfer_history', # 소유권 이력 (블록체인에서 불러옴)
         ]
     
     def get_performance_id(self, obj):
@@ -243,8 +247,12 @@ class TicketDetailSerializer(serializers.ModelSerializer):
         seat = obj.seat
         return seat.seat_pricing.price
 
+    def get_nft_created_at(self, obj):
+        ticket_info = get_ticket_info_by_token_id(obj.nft_token_id)
+        return datetime.fromtimestamp(ticket_info.issueTimestamp)
+    
     def get_transfer_history(self, obj):
-        return [] #TODO: 블록체인에 기록된 소유권 이력 불러오기 (혹은 DB에 저장된 내역 역추적?)
+        return [] #TODO: 블록체인에 기록된 소유권 이력 불러오기
 
 class OwnedTicketListSerializer(serializers.ModelSerializer):
     performance_id = serializers.SerializerMethodField()
