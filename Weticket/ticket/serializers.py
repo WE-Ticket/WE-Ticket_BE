@@ -178,7 +178,7 @@ class TicketDetailSerializer(serializers.ModelSerializer):
     seat_grade = serializers.SerializerMethodField()
     seat_price = serializers.SerializerMethodField()
     
-    nft_created_at = serializers.SerializerMethodField()
+    nft_created_datetime = serializers.SerializerMethodField()
     transfer_history = serializers.SerializerMethodField()
     
     class Meta:
@@ -199,7 +199,7 @@ class TicketDetailSerializer(serializers.ModelSerializer):
             'seat_grade', # 좌석 등급
             'seat_price', # 원래 가격
             'ticket_status',
-            'nft_created_at', # 티켓 발행 일시 (블록체인에서 불러옴)
+            'nft_created_datetime', # 티켓 발행 일시 (블록체인에서 불러옴)
             'transfer_history', # 소유권 이력 (블록체인에서 불러옴)
         ]
     
@@ -247,7 +247,7 @@ class TicketDetailSerializer(serializers.ModelSerializer):
         seat = obj.seat
         return seat.seat_pricing.price
 
-    def get_nft_created_at(self, obj):
+    def get_nft_created_datetime(self, obj):
         ticket_info = get_ticket_info_by_token_id(obj.nft_token_id)
         return datetime.fromtimestamp(ticket_info.issueTimestamp)
     
