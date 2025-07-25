@@ -170,7 +170,7 @@ class IdentityVerificationRecordView(views.APIView):
             type=openapi.TYPE_OBJECT,
             properties={
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
-                "verification_method": openapi.Schema(type=openapi.TYPE_STRING),
+                "next_verification_level": openapi.Schema(type=openapi.TYPE_STRING),
                 "is_success": openapi.Schema(type=openapi.TYPE_BOOLEAN),
                 "verification_result": openapi.Schema(type=openapi.TYPE_OBJECT, #TODO: serializer 이용해서 가독성 좋게 수정할 것
                     properties={
@@ -184,10 +184,10 @@ class IdentityVerificationRecordView(views.APIView):
                     }                            
                 )
             },
-            required=["user_id", "verification_method", "is_success"],
+            required=["user_id", "next_verification_level", "is_success"],
             example={
                 "user_id":1,
-                "verification_method": "cokakao",
+                "next_verification_level": "general",
                 "is_success": True,
                 "verification_result": {    "did": None,
                                             "pid": "cokakao",
@@ -202,30 +202,27 @@ class IdentityVerificationRecordView(views.APIView):
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
-        method = request.data.get('verification_method') # verification_result['pid']
+        # method = request.data.get('verification_method') # verification_result['pid']
+        next_level = request.data.get('next_verification_level')
         is_success = request.data.get('is_success')
         verification_result = request.data.get('verification_result') # not success이면 null
 
         user = get_object_or_404(User, user_id=user_id)
         
-        # level, did 구하기
-        mobile_id_list = ["coidentitydocument", "comdl", "comnh", "comrc", "coresidence"]
-        level = ''
+        # did 구하기
         did = ''
         if is_success:
-            if method in mobile_id_list:
-                level = 'mobile_id'
+            if next_level == 'mobile_id':
                 did = verification_result['did']
-            else:
-                level = 'general'
-                did = self.create_temp_did() if user.did == None else '' # 이미 발급된 임시 did 있으면 재발급X
+            elif next_level == 'general' and user.did == None: # 이미 발급된 임시 did 있으면 재발급X
+                did = self.create_temp_did()
 
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
             user_id = int(user_id),
-            verification_method = method,
+            # verification_method = method,
             prev_verification_level = user.verification_level,
-            new_verification_level = level if is_success else user.verification_level,
+            next_verification_level = next_level,
             is_successful = is_success
         )
         attemp_record.save()
@@ -233,7 +230,7 @@ class IdentityVerificationRecordView(views.APIView):
         # (성공 시에만) 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
         if is_success:
             # 인증 상태, 시각 업데이트
-            user.verification_level = level
+            user.verification_level = next_level
             user.last_verification_datetime = timezone.now()
             # 필수 수집 정보
             if did != '':
@@ -248,10 +245,10 @@ class IdentityVerificationRecordView(views.APIView):
         return Response(
             {
                 'message': '본인인증 결과 저장 완료',
-                'user_id': user.user_id,
-                'is_success': is_success,
-                'verification_method': method,
-                'verification_level': level if is_success else user.verification_level,
+                # 'user_id': user.user_id,
+                # 'is_success': is_success,
+                # 'verification_method': method,
+                # 'verification_level': level if is_success else user.verification_level,
             },
             status=status.HTTP_201_CREATED
         )

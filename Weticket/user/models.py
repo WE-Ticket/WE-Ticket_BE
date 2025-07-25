@@ -55,13 +55,13 @@ class UserVerificationAttempt(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, db_column='user_id')
     
     verification_datetime = models.DateTimeField(default=timezone.now)
-    verification_method = models.CharField(max_length=50)
-    prev_verification_level = models.CharField( # 인증 등급 (시도 전)
+    # verification_method = models.CharField(max_length=50)
+    prev_verification_level = models.CharField( # 인증 등급 (전)
         max_length=20,
         choices=IDENTITY_VERIFICATION_LEVEL,
         default='none'
     )
-    new_verification_level = models.CharField( # 인증 등급 (시도 후)
+    next_verification_level = models.CharField( # 인증 등급 (후) - 실제 성공 여부와 상관없이 성공했을 때 바뀔 인증 등급 저장
         max_length=20,
         choices=IDENTITY_VERIFICATION_LEVEL,
         default='none'
