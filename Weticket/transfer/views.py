@@ -267,7 +267,7 @@ class MyTransferableTicketView(views.APIView):
         now = timezone.now()
         tickets = Ticket.objects.filter(
             user = user_id,
-            transferticket__isnull=True,
+            transfer_tickets__isnull=True,
             performance_session__session_datetime__gte = now
         )
         
