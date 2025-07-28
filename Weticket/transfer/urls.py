@@ -27,8 +27,6 @@ urlpatterns = [
     path('my-ticket-list/registered/', MyRegisteredTransferTicketView.as_view(), name='my-registered-transfer-tickets'),
     path('my-ticket-list/transferable/', MyTransferableTicketView.as_view(), name='my-transferable-tickets'),
 
-    path('identity-verification-record/', IdentityVerificationRecordView.as_view(), name='identity-verification-record'),
-
     path('transfer-ticket-register/', TransferTicketRegisterView.as_view(), name='transfer-ticket-register'),
     path('transfer-ticket-cancel/', TransferTicketCancelView.as_view(), name='transfer-ticket-cancel'),
     path('transfer-ticket-toggle-public/', TransferTicketTogglePublicView.as_view(), name='transfer-ticket-toggle-public'),
