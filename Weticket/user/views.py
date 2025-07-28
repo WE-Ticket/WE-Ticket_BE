@@ -5,9 +5,12 @@ from .serializers import *
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from .models import *
+from transfer.models import TransferTracking
 from django.shortcuts import get_object_or_404
 from datetime import datetime
 import uuid
+import base64
+import json
 
 class CheckLoginIdDuplicateView(views.APIView):
 
@@ -172,31 +175,32 @@ class IdentityVerificationRecordView(views.APIView):
                 "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
                 "next_verification_level": openapi.Schema(type=openapi.TYPE_STRING),
                 "is_success": openapi.Schema(type=openapi.TYPE_BOOLEAN),
-                "verification_result": openapi.Schema(type=openapi.TYPE_OBJECT, #TODO: serializer 이용해서 가독성 좋게 수정할 것
-                    properties={
-                        "did": openapi.Schema(type=openapi.TYPE_STRING),
-                        "pid": openapi.Schema(type=openapi.TYPE_STRING),
-                        "name": openapi.Schema(type=openapi.TYPE_STRING),
-                        "phone": openapi.Schema(type=openapi.TYPE_STRING),
-                        "birthday": openapi.Schema(type=openapi.TYPE_STRING),
-                        "sex": openapi.Schema(type=openapi.TYPE_STRING),
-                        "provider": openapi.Schema(type=openapi.TYPE_STRING),
-                    }                            
-                )
+                "verification_result": openapi.Schema(type=openapi.TYPE_STRING) # CX 호출 결과 반환된 (암호화된) 토큰을 그대로 전달
+                    # properties={
+                    #     "did": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "pid": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "name": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "phone": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "birthday": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "sex": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "provider": openapi.Schema(type=openapi.TYPE_STRING),
+                    # }                            
+                # )
             },
             required=["user_id", "next_verification_level", "is_success"],
             example={
                 "user_id":1,
                 "next_verification_level": "general",
                 "is_success": True,
-                "verification_result": {    "did": None,
-                                            "pid": "cokakao",
-                                            "name": "홍길동",
-                                            "phone": "010-0000-0000", 
-                                            "birthday": "20021215",
-                                            "sex": "M",
-                                            "provider": "cokakao"
-                                        }
+                "verification_result": "eyJhbGciOiJIUzI1NiJ9.eyJjaSI6IlBjSDBmd2I0bmNRUkdVeDZEV0NCWkU4UVRmeW4xckIwZWJUV1FoUERScTJpT0VndHFndWZNZlU5U1hyQjVDTXl0ZHdmNEF0UDU2dWdHM0JWUWhkRXByOG8iLCJwaWQiOiJjb2tha2FvIiwibmFtZSI6Iu2Zjeq4uOuPmSIsInBob25lIjoiMDEwMTIzNDEyMzQiLCJiaXJ0aGRheSI6IjIwMDEwNTIwIiwicHJvdmlkZXIiOiJjb2tha2FvIiwidGhyb3VnaENBIjoiZmFsc2UiLCJqdGkiOiI5NGYxNWUzYWZmYzA0ODE3YjE0ZDM0MzAzMmJhNjBiMDZ4aXVuY2h3IiwiaXNzIjoib2FjeC1zZXJ2ZXItWW91ck5hbWUiLCJzdWIiOiJBRlRFUl9SRVNVTFQiLCJpYXQiOjE3NDU0NzYyMTksImV4cCI6MTc0NTQ3NjIxOSwicHJpIjoieVpKS0hLRzI2bVBMWC8zTy9wMGRMczc5MkIyR2JoZE1OYTRPb3NCRHZnQT0ifQ.MvJHH8X3-I5hUmQ_fQZBOqcN7jxm_mbbkOMeLeRm8JY"
+                                        # {   "did": None,
+                                        #     "pid": "cokakao",
+                                        #     "name": "홍길동",
+                                        #     "phone": "010-0000-0000", 
+                                        #     "birthday": "20021215",
+                                        #     "sex": "M",
+                                        #     "provider": "cokakao"
+                                        # }
             }
         )
     )
@@ -205,14 +209,20 @@ class IdentityVerificationRecordView(views.APIView):
         # method = request.data.get('verification_method') # verification_result['pid']
         next_level = request.data.get('next_verification_level')
         is_success = request.data.get('is_success')
-        verification_result = request.data.get('verification_result') # not success이면 null
-
+        token = request.data.get('verification_result') # not success이면 null
+        
+        # 본인인증 결과 JWT 토큰 파싱
+        if is_success:
+            encoded_payment = token.split('.')[1]
+            verification_result = json.loads(base64.urlsafe_b64decode(encoded_payment + '=' * (4 - len(encoded_payment) % 4)))
+            print("본인인증 결과: ", verification_result)
+            
         user = get_object_or_404(User, user_id=user_id)
         
         # did 구하기
         did = ''
         if is_success:
-            if next_level == 'mobile_id':
+            if next_level in ['mobile_id', 'mobile_id_totally'] :
                 did = verification_result['did']
             elif next_level == 'general' and user.did == None: # 이미 발급된 임시 did 있으면 재발급X
                 did = self.create_temp_did()
@@ -237,18 +247,30 @@ class IdentityVerificationRecordView(views.APIView):
                 user.did = did
             user.full_name = verification_result['name']
             user.phone_number = verification_result['phone']
-            # 선택 수집 정보
-            user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()  if verification_result['birthday'] else None
-            user.sex = verification_result['sex']  if verification_result['sex'] else None
+            # 선택 수집 정보 (추가VC인증에선 여기까지 필수)
+            user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date() if 'birthday' in verification_result.keys() else None
+            user.sex = verification_result['sex']  if 'sex' in verification_result.keys() else None
             user.save()
+            
+            # 추가VC인증 기록
+            if next_level == 'mobile_id_totally':
+                if TransferTracking.objects.filter(user__user_id=user_id).exists():
+                    transfer_tracking = get_object_or_404(TransferTracking, user__user_id=user_id)
+                    transfer_tracking.address = verification_result['address']
+                    transfer_tracking.updated_at = timezone.now()
+                    transfer_tracking.save()
+                else:
+                    transfer_tracking = TransferTracking.objects.create(
+                        user = user,
+                        address = verification_result['address']
+                    )
+                    transfer_tracking.save()
         
         return Response(
             {
                 'message': '본인인증 결과 저장 완료',
-                # 'user_id': user.user_id,
-                # 'is_success': is_success,
-                # 'verification_method': method,
-                # 'verification_level': level if is_success else user.verification_level,
+                'full_name': user.full_name,
+                'verification_level': user.verification_level,
             },
             status=status.HTTP_201_CREATED
         )
