@@ -29,7 +29,7 @@ class TransferTicket(models.Model):
         ('expired', 'expired'), # 만료 (거래X지만 공연일 지남)
     ]
     transfer_ticket_id = models.AutoField(primary_key=True, db_column='transfer_ticket_id')
-    nft_ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE)
+    nft_ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="transfer_tickets")
     is_public_transfer = models.BooleanField(default=False)
     transfer_ticket_price = models.PositiveIntegerField()
     created_datetime = models.DateTimeField(auto_now_add=True)

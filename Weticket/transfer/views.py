@@ -13,7 +13,7 @@ import random
 from django.utils.dateparse import parse_date
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
-from ticket.blockchain_service import transfer_ticket
+from ticket.blockchain_service import transfer_ticket_process
 import os
 # Create your views here.
 def create_unique_code():
@@ -267,7 +267,7 @@ class MyTransferableTicketView(views.APIView):
         now = timezone.now()
         tickets = Ticket.objects.filter(
             user = user_id,
-            transferticket__isnull=True,
+            transfer_tickets__isnull=True,
             performance_session__session_datetime__gte = now
         )
         
@@ -295,7 +295,7 @@ class TransferTicketRegisterView(views.APIView):
             },
             required=["ticket_id", "is_public_transfer"],
             example={
-                "ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c",
+                "ticket_id": "1",
                 "is_public_transfer": True,
                 "transfer_ticket_price": None
             }
@@ -460,142 +460,52 @@ class TransferTicketProcessView(views.APIView):
         old_nft_ticket = transfer_ticket.nft_ticket
         seller = old_nft_ticket.user
         buyer = get_object_or_404(User, user_id=buyer_user_id)
+        session = old_nft_ticket.performance_session
+    
+        # 데이터는 있으나 양도 불가능한 경우 403_FORBIDDEN 반환
+        if transfer_ticket.transfer_status != "pending":
+            return Response({"error": f"양도 상태 - {transfer_ticket.transfer_status}"}, status=status.HTTP_403_FORBIDDEN)
+        if seller == buyer:
+            return Response({"error": "구매자(양수자)는 판매자(양도자)와 달라야 함"}, status=status.HTTP_403_FORBIDDEN)
+        if Ticket.objects.filter(user=buyer, performance_session=session).exists():
+            return Response({"error": "1인 1티켓만 가능"}, status=status.HTTP_403_FORBIDDEN)
         
+        # NFT 양도 시도 (트랜잭션 해시 받음)
         try:
-            # NFT 양도 시도 → 트랜잭션 해시 받음
             token_id = old_nft_ticket.nft_token_id
             from_did = seller.did
             to_did = buyer.did
             to_address = os.getenv("TO_ADDRESS")
-            tx_hash = transfer_ticket(token_id, from_did, to_did, to_address)
-
+            tx_hash = transfer_ticket_process(token_id, from_did, to_did, to_address)
+            # print(f"블록체인 함수 완료 - tx_hash: {tx_hash}")
+            
             # DB 업데이트: 기존 티켓 비활성화
             old_nft_ticket.is_disabled = True
             old_nft_ticket.save()
+            # print("DB 업데이트: 기존 티켓 비활성화")
             
             # DB 업데이트: 새 티켓 추가
             new_nft_ticket = Ticket.objects.create(
                 user=buyer,
-                performance_session=old_nft_ticket.session,
+                performance_session=old_nft_ticket.performance_session,
                 seat=old_nft_ticket.seat,
-                payment_info=data.get('payment_info', {}),
+                # payment=새 데이터,
                 transaction_hash=tx_hash,
                 nft_token_id=token_id,
                 nft_status='minted'
             )
             new_nft_ticket.save()
+            # print("DB 업데이트: 새 티켓 추가")
             
             # DB 업데이트: 양도 완료
             transfer_ticket.transfer_status = 'completed'
             transfer_ticket.finished_datetime = timezone.now()
             transfer_ticket.save()
-            
+            # print("DB 업데이트: 양도 완료")
         except Exception as e:
             print(f"NFT 양도 실패: {e}")
             return Response({"error": "NFT 양도 실패"}, status=status.HTTP_400_BAD_REQUEST)
-
+        
         serializer = TransferTicketProcessSerializer(transfer_ticket)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
-
-class IdentityVerificationRecordView(views.APIView):
-    """
-    추가VC인증 정보 저장
-    """
-    @swagger_auto_schema(
-        request_body=openapi.Schema(
-            type=openapi.TYPE_OBJECT,
-            properties={
-                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
-                "verification_method": openapi.Schema(type=openapi.TYPE_STRING),
-                "is_success": openapi.Schema(type=openapi.TYPE_BOOLEAN),
-                "verification_result": openapi.Schema(type=openapi.TYPE_OBJECT, #TODO: serializer 이용해서 가독성 좋게 수정할 것
-                    properties={
-                        "did": openapi.Schema(type=openapi.TYPE_STRING),
-                        "pid": openapi.Schema(type=openapi.TYPE_STRING),
-                        "name": openapi.Schema(type=openapi.TYPE_STRING),
-                        "phone": openapi.Schema(type=openapi.TYPE_STRING),
-                        "birthday": openapi.Schema(type=openapi.TYPE_STRING),
-                        "sex": openapi.Schema(type=openapi.TYPE_STRING),
-                        "provider": openapi.Schema(type=openapi.TYPE_STRING),
-                        "address": openapi.Schema(type=openapi.TYPE_STRING),
-                        "copy_id": openapi.Schema(type=openapi.TYPE_STRING),
-                        "biometric_hash": openapi.Schema(type=openapi.TYPE_STRING),
-                    }                            
-                )
-            },
-            required=["user_id", "verification_method", "is_success"],
-            example={
-                "user_id":1,
-                "verification_method": "comrc",
-                "is_success": True,
-                "verification_result": {    "did": "did:kr:mobileid:3Q…",
-                                            "pid": "cokakao",
-                                            "name": "홍길동",
-                                            "phone": "010-0000-0000", 
-                                            "birthday": "20021215",
-                                            "sex": "M",
-                                            "provider": "comrc",
-                                            "address": "서울특별시 ㅇㅇ구 ㅇㅇ로 12",
-                                            "copy_id": "TODO: 예시 추후 수정",
-                                            "biometric_hash": "TODO: 예시 추후 수정"
-                                        }
-            }
-        )
-    )
-    def post(self, request, format=None):
-        user_id = request.data.get('user_id')
-        method = request.data.get('verification_method') # verification_result['pid']
-        is_success = request.data.get('is_success')
-        verification_result = request.data.get('verification_result')
-        
-        user = get_object_or_404(User, user_id=user_id)
-        
-        level = 'mobile_id_totally' if is_success else ''
-        
-        # 인증 시도 기록
-        attemp_record = UserVerificationAttempt.objects.create(
-            user_id = int(user_id),
-            verification_method = method,
-            prev_verification_level = user.verification_level,
-            new_verification_level = level if is_success else user.verification_level,
-            is_successful = True
-        )
-        attemp_record.save()
-        
-        # (성공 시에만) 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
-        if is_success:
-            # 인증 상태, 시각 업데이트
-            user.verification_level = level
-            user.last_verification_datetime = timezone.now()
-            # 필수 수집 정보
-            user.did = verification_result['did']
-            user.full_name = verification_result['name']
-            user.phone_number = verification_result['phone']
-            user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date()
-            user.sex = verification_result['sex']
-            user.save()
-        
-            # 추가VC인증 기록
-            if TransferTracking.objects.filter(user__user_id=user_id).exists():
-                transfer_tracking = get_object_or_404(TransferTracking, user__user_id=user_id)
-                transfer_tracking.address = verification_result['address']
-                transfer_tracking.updated_at = timezone.now()
-                transfer_tracking.save()
-            else:
-                transfer_tracking = TransferTracking.objects.create(
-                    user = user,
-                    address = verification_result['address']
-                )
-                attemp_record.save()
-        
-        return Response(
-            {
-                'message': '추가VC인증 결과 저장 완료',
-                'user_id': user.user_id,
-                'is_success': is_success,
-                'verification_method': method,
-                'verification_level': level if is_success else user.verification_level,
-            },
-            status=status.HTTP_201_CREATED
-        )

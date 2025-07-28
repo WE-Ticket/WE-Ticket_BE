@@ -381,21 +381,18 @@ class PaymentHistoryView(views.APIView):
         start_date = request.data.get('start_date')
         end_date = request.data.get('end_date')
         
-        user = get_object_or_404(User, user_id=user_id)
-        
-        payment_history = Payment.objects.filter(
+        payment_history = Ticket.objects.filter(
             user__user_id = user_id
         )
-        # return Response({"data":payment_history.count}, status=status.HTTP_200_OK)
         # 타입 필터
         if payment_type:
-            payment_history = payment_history.filter(type=payment_type)
+            payment_history = payment_history.filter(payment__type=payment_type)
         
         # 기간 필터
         if start_date:
-            payment_history = payment_history.filter(created_at__gte=parse_date(start_date))
+            payment_history = payment_history.filter(payment__created_at__gte=parse_date(start_date))
         if end_date:
-            payment_history = payment_history.filter(created_at__lte=parse_date(end_date))
+            payment_history = payment_history.filter(payment__created_at__lte=parse_date(end_date))
         
         serializer = PaymentHistorySerializer(payment_history, many=True)
         data = serializer.data
@@ -412,7 +409,7 @@ class TicketDetailView(views.APIView):
                 "ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
             },
             required=["ticket_id"],
-            example={"ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c"}
+            example={"ticket_id": "1"}
         )
     )
     def post(self, request, format=None):
@@ -437,7 +434,7 @@ class TicketCancelView(views.APIView):
                 "cancel_reason": openapi.Schema(type=openapi.TYPE_STRING),
             },
             required=["user_id", "ticket_id"],
-            example={"user_id": 1, "ticket_id": "0xa0b869-91c6-218b-36c1d-19d4aeb0c", "cancel_reason": "개인 사유"}
+            example={"user_id": 1, "ticket_id": "1", "cancel_reason": "개인 사유"}
         )
     )
     def post(self, request, format=None):
@@ -504,6 +501,7 @@ class VerifyEntryByNFCView(views.APIView):
 
             # 블록체인 검증 로직
             did = get_did_by_token_id(ticket.nft_token_id)
+            print("did 조회 완료:", did) # test 후 삭제할 것
             # TODO: 영지식 검증?
 
             # 성공 시 입장 처리

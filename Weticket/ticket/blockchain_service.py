@@ -1,6 +1,7 @@
 import os
 from web3 import Web3
 import json
+from dataclasses import dataclass
 from dotenv import load_dotenv
 load_dotenv()
 # 환경 변수에서 값 가져오기
@@ -27,6 +28,18 @@ with open(abi_path, "r") as abi_file:
 # 컨트랙트 인스턴스
 contract = w3.eth.contract(address=w3.to_checksum_address(NFT_CONTRACT_ADDRESS), abi=contract_abi)
 
+@dataclass
+class TicketInfo:
+    concertId: int
+    sessionId: int
+    seatNumber: str
+    price: int
+    datetime: int
+    issueTimestamp: int
+    isTransferable: bool
+    isUsed: bool
+    currentOwnerDID: str
+    authLevel: str
 
 def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts, auth_level, public_key, auth_timestamp_ts):
     """
@@ -97,7 +110,7 @@ def get_token_uri(token_id: int):
         raise e
 
 
-def transfer_ticket(token_id, from_did, to_did, to_address):
+def transfer_ticket_process(token_id, from_did, to_did, to_address):
     """
     NFT 토큰 전송 함수
     :param from_address: 보내는 사람 주소 (내 지갑)
@@ -139,4 +152,17 @@ def get_did_by_token_id(token_id):
         return did
     except Exception as e:
         print(f"토큰 {token_id}의 DID 조회 실패: {e}")
+        raise e
+
+def get_ticket_info_by_token_id(token_id):
+    """
+    NFT 토큰 id로 티켓 정보를 불러오는 함수
+    """
+    try:
+        ticket_info_by_list = contract.functions.tickets(token_id).call() # list로 반환
+        ticket_info = TicketInfo(*ticket_info_by_list) # class로 형변환
+        print(f"토큰 {token_id}의 티켓 정보: {ticket_info}")
+        return ticket_info
+    except Exception as e:
+        print(f"토큰 {token_id}의 티켓 정보 조회 실패: {e}")
         raise e

@@ -362,7 +362,8 @@ class TransferTicketProcessSerializer(serializers.ModelSerializer):
         fields = [
             'transfer_ticket_id',
             'transfer_ticket_price',
-            'buyer_payment_info',
+            'buyer_payment',
+            'seller_refund',
             'finished_datetime',
             'transfer_status',
             'transaction_hash'
