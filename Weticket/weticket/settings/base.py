@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'rest_framework', # Django REST Framework
     'drf_yasg',  # Swagger 문서화
     'drf_spectacular',  # OpenAPI 문서화
+    'rest_framework_simplejwt',  # JWT 인증
 
     # 만든 앱 추가 
     'performance.apps.PerformanceConfig', 
@@ -77,6 +78,20 @@ TEMPLATES = [
         },
     },
 ]
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
+}
+
+from datetime import timedelta
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'USER_ID_FIELD': 'user_id',
+}
 
 WSGI_APPLICATION = 'weticket.wsgi.application'
 
@@ -133,3 +148,17 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+SWAGGER_SETTINGS = {
+    'SECURITY_DEFINITIONS': {
+        'Bearer': {
+            'type': 'apiKey',
+            'name': 'Authorization',
+            'in': 'header',
+            'description': "JWT Authorization header using the Bearer scheme. Example: 'Bearer {your_token}'",
+        }
+    },
+    'USE_SESSION_AUTH': False,
+}
+
+AUTH_USER_MODEL = 'user.User'

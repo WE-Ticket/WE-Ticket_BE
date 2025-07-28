@@ -18,10 +18,13 @@ import time
 from django.utils import timezone
 import os
 from dotenv import load_dotenv
+from rest_framework.permissions import IsAuthenticated
 
 load_dotenv()
 # Create your views here.
 class PerformanceScheduleView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
     """
     공연 세션 조회 API
     """
@@ -31,6 +34,8 @@ class PerformanceScheduleView(views.APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 class PerformanceSeatDetailView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
     """
     공연 세션의 좌석 상세 정보 조회 API
     """
@@ -90,6 +95,8 @@ class PerformanceSeatDetailView(views.APIView):
         serializer = PerformanceSeatDetailSerializer(data)
         return Response(serializer.data, status=status.HTTP_200_OK)
 class SeatZoneLayoutView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
     """
     공연 세션의 특정 좌석 구역의 좌석 배치 정보 조회
     """
@@ -162,6 +169,8 @@ class SeatZoneLayoutView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 class TicketCreateView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
     """
     티켓 발행 요청 API
     """
@@ -171,83 +180,111 @@ class TicketCreateView(views.APIView):
     )
     def post(self, request):
         serializer = TicketCreateSerializer(data=request.data)
-        if serializer.is_valid():
-            data = serializer.validated_data
+        
+        if not serializer.is_valid():
+            return Response({
+                "error": "유효하지 않은 입력값입니다.",
+                "details": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        data = serializer.validated_data
 
+        try:
             user = data['user']
             seat = data['seat']
             session = data['performance_session']
-
-            did = user.did
-            performance_id = session.performance.performance_id
-            session_id = session.performance_session_id
-            seat_number = seat.seat_number
-            row, col = parse_seat_number(seat_number)
-            price = seat.seat_pricing.price
-            datetime_ts = int(session.session_datetime.timestamp())
-
-
-            auth_level = user.verification_level
-            public_key = "TEMP_PUBLIC_KEY"
-            auth_timestamp_ts = int(user.last_verification_datetime.timestamp()) if user.last_verification_datetime else 0
-
-            try:
-                # 1. NFT 발행 시도 → 트랜잭션 해시, token_id 받음
-                tx_hash, token_id = mint_ticket(
-                    did,
-                    performance_id,
-                    session_id,
-                    seat_number,
-                    price,
-                    datetime_ts,
-                    auth_level,
-                    public_key,
-                    auth_timestamp_ts,
-                )
-
-                # 2. NFT 발행 성공 후에 티켓 DB 생성
-                ticket = Ticket.objects.create(
-                    user=user,
-                    performance_session=session,
-                    seat=seat,
-                    transaction_hash=tx_hash,
-                    nft_token_id=token_id,
-                    nft_status='issued'
-                )
-
-            except Exception as e:
-                print(f"NFT 발행 실패: {e}")
-                return Response({"error": "NFT 발행 실패"}, status=status.HTTP_400_BAD_REQUEST)
-
+        except KeyError as e:
             return Response({
-                "ticket_id": ticket.ticket_id,
-                "nft_status": ticket.nft_status,
-                "transaction_hash": ticket.transaction_hash,
-                "nft_token_id": ticket.nft_token_id,
+                "error": f"필수 데이터 누락: {str(e)}"
+            }, status=status.HTTP_400_BAD_REQUEST)
 
-                # 공연 관련
-                "performance_title" : session.performance.title,
-                "performer_name": session.performance.performer.performer_name,
-                "session_datetime": session.session_datetime.strftime("%Y-%m-%d %H:%M:%S"),
-                "venue_name" : session.performance.venue_name,
+        did = user.did
+        performance_id = session.performance.performance_id
+        session_id = session.performance_session_id
+        seat_number = seat.seat_number
 
-                # 좌석 관련
-                "seat_zone" : seat.seat_zone,
-                "seat_row": row,
-                "seat_column" : col,
-                "seat_grade": seat.seat_pricing.seat_grade,
+        try:
+            row, col = parse_seat_number(seat_number)
+        except Exception as e:
+            return Response({
+                "error": "좌석 번호 파싱 실패",
+                "details": str(e)
+            }, status=status.HTTP_400_BAD_REQUEST)
 
-                # 블록체인 관련
-                "contract_address" : os.getenv("NFT_CONTRACT_ADDRESS"),
-                "blockchain_network" : "sepolia",
-                "issued_at": localtime(timezone.now()).strftime("%Y-%m-%d %H:%M:%S"),
+        try:
+            price = seat.seat_pricing.price
+        except Exception as e:
+            return Response({
+                "error": "좌석 가격 정보를 불러올 수 없습니다.",
+                "details": str(e)
+            }, status=status.HTTP_400_BAD_REQUEST)
 
-                # 사용자 관련
-                "verification_level" : user.verification_level
-            }, status=status.HTTP_201_CREATED)
+        try:
+            datetime_ts = int(session.session_datetime.timestamp())
+        except Exception as e:
+            return Response({
+                "error": "공연 일시 정보 오류",
+                "details": str(e)
+            }, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        auth_level = user.verification_level
+        public_key = "TEMP_PUBLIC_KEY"
+        auth_timestamp_ts = int(user.last_verification_datetime.timestamp()) if user.last_verification_datetime else 0
 
+        try:
+            tx_hash, token_id = mint_ticket(
+                did,
+                performance_id,
+                session_id,
+                seat_number,
+                price,
+                datetime_ts,
+                auth_level,
+                public_key,
+                auth_timestamp_ts,
+            )
+        except Exception as e:
+            import traceback
+            error_message = traceback.format_exc()
+            error_lines = error_message.splitlines()
+            return Response({
+                "error": "NFT 발행 실패",
+                "details": error_lines
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            ticket = Ticket.objects.create(
+                user=user,
+                performance_session=session,
+                seat=seat,
+                transaction_hash=tx_hash,
+                nft_token_id=token_id,
+                nft_status='issued'
+            )
+        except Exception as e:
+            return Response({
+                "error": "티켓 DB 저장 실패",
+                "details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        return Response({
+            "ticket_id": ticket.ticket_id,
+            "nft_status": ticket.nft_status,
+            "transaction_hash": ticket.transaction_hash,
+            "nft_token_id": ticket.nft_token_id,
+            "performance_title": session.performance.title,
+            "performer_name": session.performance.performer.performer_name,
+            "session_datetime": session.session_datetime.strftime("%Y-%m-%d %H:%M:%S"),
+            "venue_name": session.performance.venue_name,
+            "seat_zone": seat.seat_zone,
+            "seat_row": row,
+            "seat_column": col,
+            "seat_grade": seat.seat_pricing.seat_grade,
+            "contract_address": os.getenv("NFT_CONTRACT_ADDRESS"),
+            "blockchain_network": "sepolia",
+            "issued_at": localtime(timezone.now()).strftime("%Y-%m-%d %H:%M:%S"),
+            "verification_level": user.verification_level
+        }, status=status.HTTP_201_CREATED)
 class TicketMintCallbackView(views.APIView):
     """
     블록체인에서 티켓 발행 완료 후 tokenId, tx hash, DID를 콜백으로 전달받는 API

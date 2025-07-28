@@ -47,7 +47,7 @@ class SignUpView(views.APIView):
             "full_name": openapi.Schema(type=openapi.TYPE_STRING),
             "login_id": openapi.Schema(type=openapi.TYPE_STRING),
             "phone_number": openapi.Schema(type=openapi.TYPE_STRING),
-            "login_password": openapi.Schema(type=openapi.TYPE_STRING),
+            "password": openapi.Schema(type=openapi.TYPE_STRING),
             "agreements": openapi.Schema(
                 type=openapi.TYPE_ARRAY,
                 items=openapi.Schema(
@@ -61,7 +61,7 @@ class SignUpView(views.APIView):
                 )
             )
         },
-        required=["full_name", "login_id", "phone_number", "login_password", "agreements"],
+        required=["full_name", "login_id", "phone_number", "password", "agreements"],
     )
 )
     def post(self, request):
@@ -91,16 +91,19 @@ class LoginView(views.APIView):
         serializer = LoginSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.user
+            tokens = serializer.get_tokens()
+
             return Response({
                 "message": "로그인 성공",
                 "user_id": user.user_id,
                 "login_id": user.login_id,
                 "full_name": user.full_name,
-                "verification_level": user.verification_level
+                "verification_level": user.verification_level,
+                "access_token": tokens["access"],
+                "refresh_token": tokens["refresh"]
             }, status=status.HTTP_200_OK)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
 
 class MyPageView(views.APIView):
     """
