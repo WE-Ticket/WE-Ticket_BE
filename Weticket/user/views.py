@@ -215,7 +215,7 @@ class IdentityVerificationRecordView(views.APIView):
         if is_success:
             encoded_payment = token.split('.')[1]
             verification_result = json.loads(base64.urlsafe_b64decode(encoded_payment + '=' * (4 - len(encoded_payment) % 4)))
-            print("본인인증 결과: ", verification_result)
+            print("본인인증 결과: ", verification_result) # 테스트용이라 추후 삭제
             
         user = get_object_or_404(User, user_id=user_id)
         
