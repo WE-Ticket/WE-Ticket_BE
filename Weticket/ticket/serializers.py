@@ -507,4 +507,8 @@ class ManualVerifyCheckRequestSerializer(serializers.Serializer):
 class ManualVerifyCheckResponseSerializer(serializers.Serializer):
     success = serializers.BooleanField()
 
-################################################## 
+################## 입장 API 추가 (CX 방식) ####################### 
+
+class VerifyGateSerializer(serializers.Serializer):
+    ticket_id = serializers.IntegerField(required=True)
+    gate_id = serializers.IntegerField(required=True)
