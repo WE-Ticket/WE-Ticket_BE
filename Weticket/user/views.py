@@ -245,8 +245,8 @@ class IdentityVerificationRecordView(views.APIView):
             # 필수 수집 정보
             if did != '':
                 user.did = did
-            user.full_name = verification_result['name']
-            user.phone_number = verification_result['phone']
+            # user.full_name = verification_result['name'] # 파싱 에러날까봐 일단 주석
+            # user.phone_number = verification_result['phone'] # 파싱 에러날까봐 일단 주석 (모바일신분증에선 telno)
             # 선택 수집 정보 (추가VC인증에선 여기까지 필수)
             user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date() if 'birthday' in verification_result.keys() else None
             user.sex = verification_result['sex']  if 'sex' in verification_result.keys() else None
