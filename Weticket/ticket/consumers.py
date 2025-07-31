@@ -53,8 +53,8 @@ class GateConsumer(WebsocketConsumer):
                 # 블록체인 검증 로직
                 did = get_did_by_token_id(ticket.nft_token_id)
                 print('블록체인did: ', did) # 테스트용이라 추후 삭제
-                print('블록체인did: ', user_auth_json["userDid"]) # 테스트용이라 추후 삭제
-                if did != user_auth_json["did"]:
+                print('본인인증did: ', user_auth_json["userDid"]) # 테스트용이라 추후 삭제
+                if did != user_auth_json["userDid"]:
                     return self.entry_result({"success": False, "message": "블록체인 상에 기록된 did와 모바일 신분증으로 인증한 did가 다릅니다."})
 
                 # 성공 시 입장 처리
