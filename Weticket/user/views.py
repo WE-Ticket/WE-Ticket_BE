@@ -223,7 +223,7 @@ class IdentityVerificationRecordView(views.APIView):
         did = ''
         if is_success:
             if next_level in ['mobile_id', 'mobile_id_totally'] :
-                did = verification_result['did']
+                did = verification_result['userDid']
             elif next_level == 'general' and user.did == None: # 이미 발급된 임시 did 있으면 재발급X
                 did = self.create_temp_did()
 
