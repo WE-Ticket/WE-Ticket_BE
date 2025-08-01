@@ -61,6 +61,7 @@ class GateConsumer(WebsocketConsumer):
                 ticket.ticket_status = 'completed'
                 ticket.complete_datetime = timezone.now()
                 ticket.save()
+                # TODO: 블록체인 상에도 입장완료 처리
 
                 return self.entry_result({"success": True, "message": "입장 가능합니다."})
 
