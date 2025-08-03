@@ -1,6 +1,9 @@
 from rest_framework import serializers
 from .models import *
 from ticket.models import *
+from django.contrib.auth.hashers import make_password
+from django.contrib.auth.hashers import check_password
+from rest_framework_simplejwt.tokens import RefreshToken
 
 class UserAgreementSerializer(serializers.ModelSerializer):
     class Meta:
@@ -16,11 +19,11 @@ class SignUpSerializer(serializers.ModelSerializer):
             'full_name',
             'login_id',
             'phone_number',
-            'login_password',
+            'password',
             'agreements'
         ]
         extra_kwargs = {
-            'login_password': {'write_only': True}
+            'password': {'write_only': True}
         }
 
     def validate(self, data):
@@ -31,7 +34,9 @@ class SignUpSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         agreements_data = validated_data.pop('agreements', [])
-        user = User.objects.create(**validated_data)
+        raw_password = validated_data.pop('password')
+        encrypted_password = make_password(raw_password)
+        user = User.objects.create(password=encrypted_password, **validated_data)
 
         for agreement in agreements_data:
             UserAgreement.objects.create(
@@ -45,7 +50,7 @@ class SignUpSerializer(serializers.ModelSerializer):
 
 class LoginSerializer(serializers.Serializer):
     login_id = serializers.CharField()
-    login_password = serializers.CharField()
+    password = serializers.CharField()
 
     def validate(self, data):
         try:
@@ -53,23 +58,30 @@ class LoginSerializer(serializers.Serializer):
         except User.DoesNotExist:
             raise serializers.ValidationError("존재하지 않는 아이디입니다.")
 
-        if user.login_password != data['login_password']:
+        if not check_password(data['password'], user.password):
             raise serializers.ValidationError("비밀번호가 일치하지 않습니다.")
 
         self.user = user
         return data
 
+    def get_tokens(self):
+        refresh = RefreshToken.for_user(self.user)
+        return {
+            "refresh": str(refresh),
+            "access": str(refresh.access_token),
+        }
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = '__all__'
 
+"""
 class AgencyUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = AgencyUser
         fields = '__all__'
-
+"""
 class MyPageSerializer(serializers.ModelSerializer):
     owned_tickets_count = serializers.SerializerMethodField()
     payment_history_count = serializers.SerializerMethodField()

@@ -11,5 +11,6 @@ mysqlclient==2.1.1
 PyYAML==6.0.1
 web3
 python-dotenv
+djangorestframework-simplejwt
 channels
 daphne

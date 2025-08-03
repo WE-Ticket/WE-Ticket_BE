@@ -6,6 +6,7 @@ from .models import *
 from django.utils import timezone
 from django.db.models import Exists, OuterRef
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import IsAuthenticated
 # Create your views here.
 class HotPerformanceList(views.APIView):
     """
@@ -15,7 +16,20 @@ class HotPerformanceList(views.APIView):
         """
         가장 핫한 3개의 공연 목록을 반환
         """
-        hot_performances = Performance.objects.filter(is_hot=True).order_by('-ticket_open_datetime')[:3]
+        now = timezone.now()
+        has_available_seats = Seat.objects.filter(
+            seat_pricing__performance=OuterRef('pk'),
+            reservation_status='available'
+        )
+
+        hot_performances = Performance.objects.annotate(
+            has_available=Exists(has_available_seats)
+        ).filter(
+            is_hot=True,
+            end_date__gte=now.date(),
+            has_available=True
+        ).order_by('-ticket_open_datetime')[:3]
+
         serializer = PerformanceSerializer(hot_performances, many=True)
         return Response(serializer.data)
 

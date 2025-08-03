@@ -1,7 +1,27 @@
 from django.db import models
 from django.utils import timezone
 from django.core.exceptions import ValidationError
+from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
+class UserManager(BaseUserManager):
+    def create_user(self, login_id, password=None, **extra_fields):
+        if not login_id:
+            raise ValueError('The login_id must be set')
+        user = self.model(login_id=login_id, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
 
+    def create_superuser(self, login_id, password=None, **extra_fields):
+        extra_fields.setdefault('is_staff', True)
+        extra_fields.setdefault('is_superuser', True)
+        extra_fields.setdefault('is_active', True)
+
+        if extra_fields.get('is_staff') is not True:
+            raise ValueError('Superuser must have is_staff=True.')
+        if extra_fields.get('is_superuser') is not True:
+            raise ValueError('Superuser must have is_superuser=True.')
+
+        return self.create_user(login_id, password, **extra_fields)
 # Create your models here.
 IDENTITY_VERIFICATION_LEVEL = [
     ('none', 'none'), # 미인증
@@ -11,43 +31,58 @@ IDENTITY_VERIFICATION_LEVEL = [
 ]
 
 # 사용자
-class User(models.Model):
-    SEX = [
-        ('F', '여성'),
-        ('M', '남성'),
-    ]
-
+class User(AbstractBaseUser, PermissionsMixin):
     user_id = models.AutoField(primary_key=True, db_column='user_id')
-    login_id = models.CharField(max_length=50, unique=True)
-    login_password = models.CharField(max_length=50)
-    verification_level = models.CharField( # 인증 등급
+    login_id = models.CharField(max_length=50, unique=True) 
+    # 기본 AbstractUser에 username, password, email, first_name, last_name, is_staff, is_active, last_login 등 있음
+    # login_id 대신 username 사용하거나, username 필드 재정의 가능
+    # 예를 들어 login_id 필드를 username 필드로 덮어쓰기 가능 (선택)
+
+    verification_level = models.CharField(
         max_length=20,
         choices=IDENTITY_VERIFICATION_LEVEL,
         default='none'
     )
-    did = models.CharField(max_length=255, unique=True, null=True, blank=True) # 추가
-    # 필수 수집 정보
-    # ci = models.CharField(max_length=100, null=True, blank=True)
+
+    did = models.CharField(max_length=255, unique=True, null=True, blank=True)
+
     full_name = models.CharField(max_length=10, null=True, blank=True)
     phone_number = models.CharField(max_length=20, null=True, blank=True)
     last_verification_datetime = models.DateTimeField(null=True, blank=True)
-    # 선택 수집 정보
     birth_date = models.DateField(null=True, blank=True)
+    is_staff = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    is_superuser = models.BooleanField(default=False)
+
+
+    SEX = [
+        ('F', '여성'),
+        ('M', '남성'),
+    ]
     sex = models.CharField(max_length=3, choices=SEX, null=True, blank=True)
-    
+
     push_notification_enabled = models.BooleanField(default=True)
     message_notification_enabled = models.BooleanField(default=True)
 
     profile_image = models.URLField(blank=True, null=True)
-    wallet_address = models.CharField(max_length=42, blank=True, null=True) # 블록체인 지갑 주소 추가
-    
-    created_at = models.DateTimeField(default=timezone.now)
+    wallet_address = models.CharField(max_length=42, blank=True, null=True)
 
+    created_at = models.DateTimeField(default=timezone.now)
+    objects = UserManager()
+    USERNAME_FIELD = 'login_id'
+    REQUIRED_FIELDS = []
+
+    # id 대신 user_id 참조용 프로퍼티 (optional)
+    @property
+    def id(self):
+        return self.user_id
+    
     class Meta:
         db_table = 'users'
 
     def __str__(self):
-        return f"{self.user_id} - {self.login_id}"
+        return f"{self.user_id} - {self.login_id}" 
+
     
 # 인증 시도
 class UserVerificationAttempt(models.Model):

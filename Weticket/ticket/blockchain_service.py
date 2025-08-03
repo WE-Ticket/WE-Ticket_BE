@@ -91,12 +91,10 @@ def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts
     
     except Exception as e:
         import traceback
+        error_message = traceback.format_exc()
         print("=== mint_ticket ERROR ===")
-        traceback.print_exc()
-        print("ERROR MESSAGE:", e)
-        # 실패 원인 메시지 서버 로그로 확인 가능하게 출력
 
-        raise Exception(f"Transaction failed: {str(e)}")
+        raise Exception(f"Transaction failed")
 
 
 def get_token_uri(token_id: int):
