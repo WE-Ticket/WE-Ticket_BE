@@ -15,10 +15,13 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from .blockchain_service import mint_ticket, get_did_by_token_id
 import time
-from django.utils import timezone
 import os
 from dotenv import load_dotenv
 from rest_framework.permissions import IsAuthenticated
+import base64
+import json
+from channels.layers import get_channel_layer
+from asgiref.sync import async_to_sync
 
 load_dotenv()
 # Create your views here.
@@ -607,4 +610,71 @@ class ManualVerifyCheckView(views.APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-##########################################################
+################### 입장 API (CX 방식) 추가 ####################
+
+class VerifyGateStartView(views.APIView):
+    """
+    입장 검증 (CX 방식)
+    : NFC 태그 시 입장 시작 --> 게이트에 본인인증 화면 띄우기
+    """
+    @swagger_auto_schema(
+        request_body=VerifyGateSerializer,
+        responses={
+            200: openapi.Response(
+                description='NFC 태그 완료',
+                examples={
+                    "application/json": {"message": "게이트 모니터에서 본인인증 단계를 시작했습니다."}
+                }
+            )
+        }
+    )
+    def post(self, request):
+        serializer = VerifyGateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        ticket_id = serializer.validated_data['ticket_id']
+        gate_id = serializer.validated_data['gate_id']
+        
+        try:
+            # gate_id로 socket으로 통신 중인 게이트를 찾아서
+            channel_layer = get_channel_layer()
+            group_name = f"gate_{gate_id}"
+            
+            try:
+                ticket = Ticket.objects.get(ticket_id=ticket_id)
+
+                # DB에서 ticket 정보 체크
+                if ticket.ticket_status == 'completed':
+                    async_to_sync(channel_layer.group_send)(
+                        group_name,
+                        {
+                            'type': 'entry_result',
+                            "success": False,
+                            "message": "사용 완료된 티켓입니다."
+                        }
+                    )
+                else:
+                    # entry start 신호 보내서 본인인증 시작
+                    async_to_sync(channel_layer.group_send)(
+                        group_name,
+                        {
+                            'type': 'entry_start_send', # ticket/consumers.py - GateConsumer 클래스 - entry_start_send 함수로 연결됨
+                            'ticket_id': ticket_id,
+                        }
+                    )
+                
+            except Ticket.DoesNotExist:
+                async_to_sync(channel_layer.group_send)(
+                    group_name,
+                    {
+                        'type': 'entry_result',
+                        "success": False,
+                        "message": "존재하지 않는 티켓입니다."
+                    }
+                )
+            
+            return Response({
+                "message": "게이트 모니터에서 본인인증 단계를 시작했습니다."
+            }, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

@@ -26,11 +26,18 @@ SECRET_KEY = 'django-insecure-iwwm75t)p6c+r2n#j!-@)4_7p3he=v_27j-+!mz-qo48xu*%&w
 DEBUG = True
 
 ALLOWED_HOSTS = ['13.236.171.188', 'localhost', '127.0.0.1']
-
+CSRF_TRUSTED_ORIGINS = [
+    'http://13.236.171.188:8000',
+    'http://localhost:8000',
+    'http://127.0.0.1:8000'
+]
 
 # Application definition
 
 INSTALLED_APPS = [
+    'daphne',
+    # 'channels', # Django Channel (Web socket을 위한)
+    
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -94,7 +101,12 @@ SIMPLE_JWT = {
 }
 
 WSGI_APPLICATION = 'weticket.wsgi.application'
-
+ASGI_APPLICATION = 'weticket.asgi.application'
+CHANNEL_LAYERS = { # 개발용 (프로덕션에서는 Redis 사용 권장)
+    'default': {
+        'BACKEND': 'channels.layers.InMemoryChannelLayer'
+    }
+}
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases

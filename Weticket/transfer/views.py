@@ -57,9 +57,13 @@ class TransferTicketList(views.APIView):
     def get(self, request, format=None):
         performance_id = request.query_params.get('performance_id', None)
         
+        after_7days_from_today = datetime.today() + timedelta(days=7)
+        print(after_7days_from_today)
+        
         queryset = TransferTicket.objects.filter(
             is_public_transfer=True,
-            transfer_status='pending'
+            transfer_status='pending',
+            nft_ticket__performance_session__session_datetime__gte= after_7days_from_today
         ).annotate(
             performance_id=F('nft_ticket__performance_session__performance')
         )
@@ -201,7 +205,7 @@ class TransferTicketUniqueCodeRegeneratorView(views.APIView):
     )
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
-        new_unique_code_data = generate_unique_code(transfer_ticket_id)
+        new_unique_code_data = generate_unique_code(transfer_ticket_id) # generate 함수 안에서 기존 고유번호 비활성화까지 처리함.
         
         serializer = TransferTicketUniqueCodeSerializer(new_unique_code_data)
         data = serializer.data
@@ -428,12 +432,13 @@ class TransferTicketTogglePublicView(views.APIView):
             data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
         
         # 비공개 -> 공개면 고유번호 비활성화
-        old_unique_code_data = TransferTicketUniqueCode.objects.filter(
-            transfer_ticket=transfer_ticket_id
-        ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
-        if old_unique_code_data:
-            old_unique_code_data.is_replaced_by_new_code = True
-            old_unique_code_data.save()
+        else:
+            old_unique_code_data = TransferTicketUniqueCode.objects.filter(
+                transfer_ticket=transfer_ticket_id
+            ).order_by('-created_datetime').first() # 가장 마지막에 생성된 데이터
+            if old_unique_code_data:
+                old_unique_code_data.is_replaced_by_new_code = True
+                old_unique_code_data.save()
         
         return Response(data, status=status.HTTP_200_OK)
 

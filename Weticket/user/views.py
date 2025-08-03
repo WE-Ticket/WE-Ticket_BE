@@ -218,7 +218,7 @@ class IdentityVerificationRecordView(views.APIView):
         if is_success:
             encoded_payment = token.split('.')[1]
             verification_result = json.loads(base64.urlsafe_b64decode(encoded_payment + '=' * (4 - len(encoded_payment) % 4)))
-            print("본인인증 결과: ", verification_result)
+            print("본인인증 결과: ", verification_result) # 테스트용이라 추후 삭제
             
         user = get_object_or_404(User, user_id=user_id)
         
@@ -226,7 +226,7 @@ class IdentityVerificationRecordView(views.APIView):
         did = ''
         if is_success:
             if next_level in ['mobile_id', 'mobile_id_totally'] :
-                did = verification_result['did']
+                did = verification_result['userDid']
             elif next_level == 'general' and user.did == None: # 이미 발급된 임시 did 있으면 재발급X
                 did = self.create_temp_did()
 
@@ -248,8 +248,8 @@ class IdentityVerificationRecordView(views.APIView):
             # 필수 수집 정보
             if did != '':
                 user.did = did
-            user.full_name = verification_result['name']
-            user.phone_number = verification_result['phone']
+            # user.full_name = verification_result['name'] # 파싱 에러날까봐 일단 주석
+            # user.phone_number = verification_result['phone'] # 파싱 에러날까봐 일단 주석 (모바일신분증에선 telno)
             # 선택 수집 정보 (추가VC인증에선 여기까지 필수)
             user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date() if 'birthday' in verification_result.keys() else None
             user.sex = verification_result['sex']  if 'sex' in verification_result.keys() else None
