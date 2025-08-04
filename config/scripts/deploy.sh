@@ -26,6 +26,7 @@ fi
 # 기존 orphan 컨테이너 정리 
 echo "stop and remove old containers (with orphans)"
 sudo docker-compose -f /home/ubuntu/srv/ubuntu/docker-compose.prod.yml down --remove-orphans
+sudo docker rm -f web || true # compose 통하지 않고 직접 run한 web 컨테이너도 삭제
 
 # Docker Compose로 서버 빌드 및 실행
 echo "start docker-compose up: ubuntu"
