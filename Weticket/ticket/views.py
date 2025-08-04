@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from rest_framework import status, views
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 from .serializers import PerformanceScheduleSerializer
 from performance.models import *
 from ticket.models import *
@@ -17,7 +18,6 @@ from .blockchain_service import mint_ticket, get_did_by_token_id
 import time
 import os
 from dotenv import load_dotenv
-from rest_framework.permissions import IsAuthenticated
 import base64
 import json
 from channels.layers import get_channel_layer
@@ -312,6 +312,7 @@ class TicketMintCallbackView(views.APIView):
         return Response({"status": "success"}, status=status.HTTP_200_OK)
 
 class OwnedTicketListView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     내 티켓 목록 (상태 필터)
     """
@@ -362,6 +363,7 @@ class OwnedTicketListView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 class PaymentHistoryView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     구매 이력 (상태 필터, 기간 필터)
     """
@@ -402,6 +404,7 @@ class PaymentHistoryView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 class TicketDetailView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     티켓 상세 정보 조회
     """
@@ -425,6 +428,7 @@ class TicketDetailView(views.APIView):
 
 
 class TicketCancelView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     티켓 취소
     """

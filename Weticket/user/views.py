@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from rest_framework import status, views
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 from .serializers import *
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
@@ -109,6 +110,7 @@ class LoginView(views.APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class MyPageView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     마이페이지 정보 조회
     """
@@ -132,6 +134,7 @@ class MyPageView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 class IdentityVerificationLevelView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     내 인증 상태 조회
     """
@@ -160,6 +163,7 @@ class IdentityVerificationLevelView(views.APIView):
         )
 
 class IdentityVerificationRecordView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     인증 정보 저장
     """
