@@ -1,6 +1,7 @@
 from django.shortcuts import render, get_object_or_404
 from rest_framework import views, status
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 from .serializers import *
 from .models import *
 from user.models import User, UserVerificationAttempt
@@ -99,6 +100,7 @@ class TransferTicketDetailView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 class PrivateTransferTicketLookupView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     고유번호로 비공개 양도 id 조회
     """
@@ -146,6 +148,7 @@ class PrivateTransferTicketLookupView(views.APIView):
         return Response({"transfer_ticket_id": transfer_ticket.transfer_ticket_id}, status=status.HTTP_200_OK)
     
 class TransferTicketUniqueCodeLookupView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     고유번호 조회
     """
@@ -190,6 +193,7 @@ class TransferTicketUniqueCodeLookupView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
     
 class TransferTicketUniqueCodeRegeneratorView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     고유번호 재발급
     """
@@ -213,6 +217,7 @@ class TransferTicketUniqueCodeRegeneratorView(views.APIView):
         
 
 class MyRegisteredTransferTicketView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     양도 등록한 내 티켓 리스트 조회 (기간 필터)
     """
@@ -248,6 +253,7 @@ class MyRegisteredTransferTicketView(views.APIView):
         return Response(serializer.data)
     
 class MyTransferableTicketView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     양도 가능한 내 티켓 리스트 조회 (기간 필터)
     """
@@ -286,6 +292,7 @@ class MyTransferableTicketView(views.APIView):
         return Response(serializer.data)
 
 class TransferTicketRegisterView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     양도 등록 요청
     """
@@ -346,6 +353,7 @@ class TransferTicketRegisterView(views.APIView):
 
 
 class TransferTicketCancelView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     양도 취소 요청
     """
@@ -391,6 +399,7 @@ class TransferTicketCancelView(views.APIView):
         )
     
 class TransferTicketTogglePublicView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     양도 방식 변경 요청
     """
@@ -443,6 +452,7 @@ class TransferTicketTogglePublicView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 class TransferTicketProcessView(views.APIView):
+    permission_classes = [IsAuthenticated]
     """
     양도 이행 요청 API
     """
