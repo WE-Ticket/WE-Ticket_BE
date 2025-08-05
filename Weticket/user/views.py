@@ -9,7 +9,6 @@ from .models import *
 from transfer.models import TransferTracking
 from django.shortcuts import get_object_or_404
 from datetime import datetime
-import base64
 import json
 import requests
         
@@ -167,6 +166,46 @@ class IdentityVerificationRecordView(views.APIView):
     """
     인증 정보 저장
     """
+    def parse_token_via_api(self, token:str) -> dict: # CX 토큰 파싱 API 호출
+        try:
+            api_url = "https://cx.raonsecure.co.kr:18543/oacx/api/v1.0/trans/token"
+            headers = { 'Content-Type': 'application/json' }
+            payload = { 'token': token }
+            
+            # API 호출
+            response = requests.post(
+                api_url, 
+                json=payload, 
+                headers=headers,
+                timeout=30  # 30초 타임아웃
+            )
+            
+            # print(f"토큰 파싱 API 응답 상태: {response.status_code}")
+            # print(f"토큰 파싱 API 응답 내용: {response.text}")
+            
+            if response.status_code == 200:
+                try:
+                    api_result = response.json()
+                    return api_result.get('data')
+                except json.JSONDecodeError as e:
+                    print(f"토큰 파싱 API의 응답 JSON 파싱 실패: {str(e)}")
+                    print(f"응답 내용: {response.text}")
+                    return None
+            else:
+                print(f"토큰 파싱 API 오류 - Status: {response.status_code}, Response: {response.text}")
+                return None
+                
+        except requests.exceptions.Timeout:
+            print("토큰 파싱 API 타임아웃 발생")
+            return None
+        except requests.exceptions.ConnectionError:
+            print("토큰 파싱 API 연결 오류")
+            return None
+        except Exception as e:
+            print(f"토큰 파싱 API 호출 중 예외 발생: {str(e)}")
+            return None
+    
+    
     @swagger_auto_schema(
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
@@ -175,16 +214,6 @@ class IdentityVerificationRecordView(views.APIView):
                 "next_verification_level": openapi.Schema(type=openapi.TYPE_STRING),
                 "is_success": openapi.Schema(type=openapi.TYPE_BOOLEAN),
                 "verification_result": openapi.Schema(type=openapi.TYPE_STRING) # CX 호출 결과 반환된 (암호화된) 토큰을 그대로 전달
-                    # properties={
-                    #     "did": openapi.Schema(type=openapi.TYPE_STRING),
-                    #     "pid": openapi.Schema(type=openapi.TYPE_STRING),
-                    #     "name": openapi.Schema(type=openapi.TYPE_STRING),
-                    #     "phone": openapi.Schema(type=openapi.TYPE_STRING),
-                    #     "birthday": openapi.Schema(type=openapi.TYPE_STRING),
-                    #     "sex": openapi.Schema(type=openapi.TYPE_STRING),
-                    #     "provider": openapi.Schema(type=openapi.TYPE_STRING),
-                    # }                            
-                # )
             },
             required=["user_id", "next_verification_level", "is_success"],
             example={
@@ -213,8 +242,18 @@ class IdentityVerificationRecordView(views.APIView):
         
         # 본인인증 결과 JWT 토큰 파싱
         if is_success:
-            encoded_payment = token.split('.')[1]
-            verification_result = json.loads(base64.urlsafe_b64decode(encoded_payment + '=' * (4 - len(encoded_payment) % 4)))
+            try:
+                verification_result = self.parse_token_via_api(token) # (CX API 호출)
+                if not verification_result:
+                    return Response({
+                        'error': '본인인증 결과 토큰 파싱 실패',
+                    }, status=status.HTTP_400_BAD_REQUEST)
+                    
+            except Exception as e:
+                print(f"본인인증 처리 중 오류 발생: {str(e)}")
+                return Response({
+                    'error': '본인인증 결과 토큰 파싱 실패'
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
