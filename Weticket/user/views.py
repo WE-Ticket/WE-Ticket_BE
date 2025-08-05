@@ -9,7 +9,6 @@ from .models import *
 from transfer.models import TransferTracking
 from django.shortcuts import get_object_or_404
 from datetime import datetime
-import uuid
 import base64
 import json
 import requests
@@ -168,14 +167,6 @@ class IdentityVerificationRecordView(views.APIView):
     """
     인증 정보 저장
     """
-    def create_temp_did(self):
-        """
-        임시 DID 생성 함수 (UUID 기반)
-        """
-        method_name="temp"
-        unique_id = str(uuid.uuid4())
-        return f"did:{method_name}:{unique_id}"
-    
     @swagger_auto_schema(
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
@@ -214,31 +205,20 @@ class IdentityVerificationRecordView(views.APIView):
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
-        # method = request.data.get('verification_method') # verification_result['pid']
         next_level = request.data.get('next_verification_level')
         is_success = request.data.get('is_success')
         token = request.data.get('verification_result') # not success이면 null
+        
+        user = get_object_or_404(User, user_id=user_id)
         
         # 본인인증 결과 JWT 토큰 파싱
         if is_success:
             encoded_payment = token.split('.')[1]
             verification_result = json.loads(base64.urlsafe_b64decode(encoded_payment + '=' * (4 - len(encoded_payment) % 4)))
-            print("본인인증 결과: ", verification_result) # 테스트용이라 추후 삭제
-            
-        user = get_object_or_404(User, user_id=user_id)
         
-        # did 구하기
-        did = ''
-        if is_success:
-            if next_level in ['mobile_id', 'mobile_id_totally'] :
-                did = verification_result['userDid']
-            elif next_level == 'general' and user.did == None: # 이미 발급된 임시 did 있으면 재발급X
-                did = self.create_temp_did()
-
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
             user_id = int(user_id),
-            # verification_method = method,
             prev_verification_level = user.verification_level,
             next_verification_level = next_level,
             is_successful = is_success
@@ -250,21 +230,23 @@ class IdentityVerificationRecordView(views.APIView):
             # 인증 상태, 시각 업데이트
             user.verification_level = next_level
             user.last_verification_datetime = timezone.now()
+            # CI로 식별키 생성
+            ci = verification_result.get('ci')
+            # TODO user.식별키 = ci를 가공
             # 필수 수집 정보
-            if did != '':
-                user.did = did
-            # user.full_name = verification_result['name'] # 파싱 에러날까봐 일단 주석
-            # user.phone_number = verification_result['phone'] # 파싱 에러날까봐 일단 주석 (모바일신분증에선 telno)
+            user.full_name = verification_result.get('name')
+            user.phone_number = verification_result.get('telno') or verification_result.get('phone')
             # 선택 수집 정보 (추가VC인증에선 여기까지 필수)
-            user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date() if 'birthday' in verification_result.keys() else None
-            user.sex = verification_result['sex']  if 'sex' in verification_result.keys() else None
+            birthday = verification_result.get('birth') or verification_result.get('birthday')
+            user.birth_date = datetime.strptime(birthday, '%Y%m%d').date() if birthday else None
+            user.sex = verification_result.get('sex') or verification_result.get('gender')
             user.save()
             
             # 추가VC인증 기록
             if next_level == 'mobile_id_totally':
                 if TransferTracking.objects.filter(user__user_id=user_id).exists():
                     transfer_tracking = get_object_or_404(TransferTracking, user__user_id=user_id)
-                    transfer_tracking.address = verification_result['address']
+                    transfer_tracking.address = verification_result.get('address')
                     transfer_tracking.updated_at = timezone.now()
                     transfer_tracking.save()
                 else:
