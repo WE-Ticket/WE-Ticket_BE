@@ -253,7 +253,7 @@ class IdentityVerificationRecordView(views.APIView):
                 print(f"본인인증 처리 중 오류 발생: {str(e)}")
                 return Response({
                     'error': '본인인증 결과 토큰 파싱 실패'
-                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                }, status=status.HTTP_400_BAD_REQUEST)
         
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
