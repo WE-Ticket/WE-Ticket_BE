@@ -10,6 +10,9 @@ from django.shortcuts import get_object_or_404
 from datetime import datetime
 import json
 import requests
+import hmac
+import hashlib
+from django.conf import settings
         
 class CheckLoginIdDuplicateView(views.APIView):
 
@@ -164,47 +167,7 @@ class IdentityVerificationRecordView(views.APIView):
     permission_classes = [IsAuthenticated]
     """
     인증 정보 저장
-    """
-    def parse_token_via_api(self, token:str) -> dict: # CX 토큰 파싱 API 호출
-        try:
-            api_url = "https://cx.raonsecure.co.kr:18543/oacx/api/v1.0/trans/token"
-            headers = { 'Content-Type': 'application/json' }
-            payload = { 'token': token }
-            
-            # API 호출
-            response = requests.post(
-                api_url, 
-                json=payload, 
-                headers=headers,
-                timeout=30  # 30초 타임아웃
-            )
-            
-            # print(f"토큰 파싱 API 응답 상태: {response.status_code}")
-            # print(f"토큰 파싱 API 응답 내용: {response.text}")
-            
-            if response.status_code == 200:
-                try:
-                    api_result = response.json()
-                    return api_result.get('data')
-                except json.JSONDecodeError as e:
-                    print(f"토큰 파싱 API의 응답 JSON 파싱 실패: {str(e)}")
-                    print(f"응답 내용: {response.text}")
-                    return None
-            else:
-                print(f"토큰 파싱 API 오류 - Status: {response.status_code}, Response: {response.text}")
-                return None
-                
-        except requests.exceptions.Timeout:
-            print("토큰 파싱 API 타임아웃 발생")
-            return None
-        except requests.exceptions.ConnectionError:
-            print("토큰 파싱 API 연결 오류")
-            return None
-        except Exception as e:
-            print(f"토큰 파싱 API 호출 중 예외 발생: {str(e)}")
-            return None
-    
-    
+    """    
     @swagger_auto_schema(
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
@@ -263,14 +226,19 @@ class IdentityVerificationRecordView(views.APIView):
         )
         attemp_record.save()
         
-        # (성공 시에만) 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
+        # (성공 시에만) 수집한 개인정보 DB에 저장
         if is_success:
+            # CI 가공해서 식별키 생성
+            original_ci = verification_result.get('ci')
+            processed_ci = self.process_ci_with_hmac_sha256(original_ci)
+            if User.objects.filter(processed_ci = processed_ci).exclude(user_id = user_id).exists(): # CI 동일한 계정 있으면
+                return Response({
+                    'error': 'CI가 동일한 다른 계정 존재',
+                }, status=status.HTTP_400_BAD_REQUEST)
+            user.processed_ci = processed_ci
             # 인증 상태, 시각 업데이트
             user.verification_level = next_level
             user.last_verification_datetime = timezone.now()
-            # CI로 식별키 생성
-            ci = verification_result.get('ci')
-            # TODO user.식별키 = ci를 가공
             # 필수 수집 정보
             user.full_name = verification_result.get('name')
             user.phone_number = verification_result.get('telno') or verification_result.get('phone')
@@ -278,22 +246,12 @@ class IdentityVerificationRecordView(views.APIView):
             birthday = verification_result.get('birth') or verification_result.get('birthday')
             user.birth_date = datetime.strptime(birthday, '%Y%m%d').date() if birthday else None
             user.sex = verification_result.get('sex') or verification_result.get('gender')
+            # 추가VC인증 기록
+            if next_level == 'mobile_id':
+                user.address = verification_result.get('address')
+            
             user.save()
             
-            # 추가VC인증 기록
-            if next_level == 'mobile_id_totally':
-                if TransferTracking.objects.filter(user__user_id=user_id).exists():
-                    transfer_tracking = get_object_or_404(TransferTracking, user__user_id=user_id)
-                    transfer_tracking.address = verification_result.get('address')
-                    transfer_tracking.updated_at = timezone.now()
-                    transfer_tracking.save()
-                else:
-                    transfer_tracking = TransferTracking.objects.create(
-                        user = user,
-                        address = verification_result['address']
-                    )
-                    transfer_tracking.save()
-        
         return Response(
             {
                 'message': '본인인증 결과 저장 완료',
@@ -302,7 +260,62 @@ class IdentityVerificationRecordView(views.APIView):
             },
             status=status.HTTP_201_CREATED
         )
+    
+    # CX 토큰 파싱 API 호출
+    def parse_token_via_api(self, token:str) -> dict:
+        try:
+            api_url = "https://cx.raonsecure.co.kr:18543/oacx/api/v1.0/trans/token"
+            headers = { 'Content-Type': 'application/json' }
+            payload = { 'token': token }
+            
+            # API 호출
+            response = requests.post(
+                api_url, 
+                json=payload, 
+                headers=headers,
+                timeout=30  # 30초 타임아웃
+            )
+            
+            # print(f"토큰 파싱 API 응답 상태: {response.status_code}")
+            # print(f"토큰 파싱 API 응답 내용: {response.text}")
+            
+            if response.status_code == 200:
+                try:
+                    api_result = response.json()
+                    return api_result.get('data')
+                except json.JSONDecodeError as e:
+                    print(f"토큰 파싱 API의 응답 JSON 파싱 실패: {str(e)}")
+                    print(f"응답 내용: {response.text}")
+                    return None
+            else:
+                print(f"토큰 파싱 API 오류 - Status: {response.status_code}, Response: {response.text}")
+                return None
+                
+        except requests.exceptions.Timeout:
+            print("토큰 파싱 API 타임아웃 발생")
+            return None
+        except requests.exceptions.ConnectionError:
+            print("토큰 파싱 API 연결 오류")
+            return None
+        except Exception as e:
+            print(f"토큰 파싱 API 호출 중 예외 발생: {str(e)}")
+            return None
+    
+    # CI 가공 (HMAC-SHA256 방법, 환경변수 시크릿 키 사용)
+    def process_ci_with_hmac_sha256(self, ci):
+        secret_key = settings.CI_SECRET_KEY
+        if not secret_key:
+            return None
+        
+        return hmac.new(
+            secret_key.encode('utf-8'),
+            ci.encode('utf-8'),
+            hashlib.sha256
+        ).hexdigest()
 
+
+
+import uuid
 class CreateDidView(views.APIView):
     def create_temp_did(self):
         # 임시 DID 생성 (UUID 기반)
