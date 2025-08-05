@@ -46,7 +46,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         default='none'
     )
     last_verification_datetime = models.DateTimeField(null=True, blank=True)
-    processed_ci = models.CharField(max_length=255, null=True, blank=True)
+    processed_ci = models.CharField(max_length=100, unique=True, null=True, blank=True)
     full_name = models.CharField(max_length=10, null=True, blank=True)
     phone_number = models.CharField(max_length=20, null=True, blank=True)
     birth_date = models.DateField(null=True, blank=True)
