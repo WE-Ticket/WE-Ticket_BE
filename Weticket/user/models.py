@@ -26,8 +26,7 @@ class UserManager(BaseUserManager):
 IDENTITY_VERIFICATION_LEVEL = [
     ('none', 'none'), # 미인증
     ('general', 'general'), # 일반 인증
-    ('mobile_id', 'mobile_id'), # 모바일 신분증 인증
-    ('mobile_id_totally', 'mobile_id_totally'), # 완전 인증
+    ('mobile_id', 'mobile_id'), # 완전 인증 (mobile_id_totally)
 ]
 
 # 사용자
@@ -38,28 +37,29 @@ class User(AbstractBaseUser, PermissionsMixin):
     # login_id 대신 username 사용하거나, username 필드 재정의 가능
     # 예를 들어 login_id 필드를 username 필드로 덮어쓰기 가능 (선택)
 
+    did = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    
+    # 본인인증
     verification_level = models.CharField(
         max_length=20,
         choices=IDENTITY_VERIFICATION_LEVEL,
         default='none'
     )
-
-    did = models.CharField(max_length=255, unique=True, null=True, blank=True)
-
+    last_verification_datetime = models.DateTimeField(null=True, blank=True)
+    processed_ci = models.CharField(max_length=100, unique=True, null=True, blank=True)
     full_name = models.CharField(max_length=10, null=True, blank=True)
     phone_number = models.CharField(max_length=20, null=True, blank=True)
-    last_verification_datetime = models.DateTimeField(null=True, blank=True)
     birth_date = models.DateField(null=True, blank=True)
-    is_staff = models.BooleanField(default=False)
-    is_active = models.BooleanField(default=True)
-    is_superuser = models.BooleanField(default=False)
-
-
     SEX = [
         ('F', '여성'),
         ('M', '남성'),
     ]
     sex = models.CharField(max_length=3, choices=SEX, null=True, blank=True)
+    address = models.CharField(max_length=50, null=True, blank=True)
+    
+    is_staff = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    is_superuser = models.BooleanField(default=False)
 
     push_notification_enabled = models.BooleanField(default=True)
     message_notification_enabled = models.BooleanField(default=True)
