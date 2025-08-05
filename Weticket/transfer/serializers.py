@@ -1,13 +1,8 @@
 from rest_framework import serializers
-from .models import TransferTracking, TransferTicket, TransferTicketUniqueCode
+from .models import TransferTicket, TransferTicketUniqueCode
 from ticket.models import Ticket
 from datetime import timedelta
 from django.utils import timezone
-
-class TransferTrackingSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = TransferTracking
-        fields = '__all__'
 
 class TransferTicketSerializer(serializers.ModelSerializer):
     class Meta:

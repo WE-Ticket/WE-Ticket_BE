@@ -6,7 +6,6 @@ from .serializers import *
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from .models import *
-from transfer.models import TransferTracking
 from django.shortcuts import get_object_or_404
 from datetime import datetime
 import json
