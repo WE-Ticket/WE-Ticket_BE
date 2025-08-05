@@ -12,7 +12,8 @@ from datetime import datetime
 import uuid
 import base64
 import json
-
+import requests
+        
 class CheckLoginIdDuplicateView(views.APIView):
 
     @swagger_auto_schema(
@@ -281,3 +282,55 @@ class IdentityVerificationRecordView(views.APIView):
             },
             status=status.HTTP_201_CREATED
         )
+
+class CreateDidView(views.APIView):
+    def create_temp_did(self):
+        # 임시 DID 생성 (UUID 기반)
+        method_name = "weticket"
+        unique_id = str(uuid.uuid4())
+        return f"did:{method_name}:{unique_id}"
+
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=["user_id", "public_key"],
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER, description="사용자 ID"),
+                "public_key": openapi.Schema(type=openapi.TYPE_STRING, description="공개키"),
+                "attestation": openapi.Schema(type=openapi.TYPE_STRING, description="Key Attestation JWT 또는 null", nullable=True),
+            },
+            example={
+                "user_id": 1,
+                "public_key": "d3k3ks0d9fkj3",
+                "attestation": None
+            }
+        ),
+        responses={
+            200: openapi.Schema(
+                type=openapi.TYPE_OBJECT,
+                properties={
+                    "did": openapi.Schema(type=openapi.TYPE_STRING, description="발급된 DID"),
+                    "status": openapi.Schema(type=openapi.TYPE_STRING, description="성공 여부 메시지"),
+                }
+            ),
+            400: "잘못된 요청"
+        }
+    )
+    def post(self, request):
+        user_id = request.data.get("user_id")
+        public_key = request.data.get("public_key")
+        attestation = request.data.get("attestation", None)
+
+        if user_id is None or public_key is None:
+            return Response({"error": "user_id와 public_key는 필수입니다."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # TODO: 실제 공개키 검증이나 attestation 검증 로직이 필요하다면 여기 추가
+
+        did = self.create_temp_did()
+
+        # TODO: 필요하면 user_id와 공개키, DID 매핑 DB 저장 로직 추가
+
+        return Response({
+            "did": did,
+            "status": "success"
+        }, status=status.HTTP_200_OK)
