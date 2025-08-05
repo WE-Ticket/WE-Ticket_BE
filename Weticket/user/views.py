@@ -9,6 +9,7 @@ from .models import *
 from django.shortcuts import get_object_or_404
 from datetime import datetime
 import json
+import base64
 import requests
 import hmac
 import hashlib
@@ -204,20 +205,33 @@ class IdentityVerificationRecordView(views.APIView):
         
         # 본인인증 결과 JWT 토큰 파싱
         if is_success:
-            try:
-                verification_result = self.parse_token_via_api(token) # (CX API 호출)
-                if not verification_result:
-                    return Response({
-                        'message': '본인인증 결과 토큰 파싱 실패',
-                        'error_code': 'token_parsing'
-                    }, status=status.HTTP_400_BAD_REQUEST)
+            encoded_payment = token.split('.')[1]
+            verification_result = json.loads(base64.urlsafe_b64decode(encoded_payment + '=' * (4 - len(encoded_payment) % 4)))
+            # try:
+            #     parse_success, verification_result, error_type = self.parse_token_via_api(token) # (CX API 호출)
+                
+            #     # 파싱 실패 시
+            #     if not parse_success:
+            #         # client 문제면 400_BAD_REQUEST 반환
+            #         if error_type == 'client_error':
+            #             return Response({
+            #             'message': verification_result, # 파싱API 반환값 중 clientMessage
+            #             'error_code': 'token_parsing_client'
+            #         }, status=status.HTTP_400_BAD_REQUEST)
                     
-            except Exception as e:
-                print(f"본인인증 처리 중 오류 발생: {str(e)}")
-                return Response({
-                    'message': '본인인증 결과 토큰 파싱 실패',
-                    'error_code': 'token_parsing'
-                }, status=status.HTTP_400_BAD_REQUEST)
+            #         # server 문제면 503_SERVICE_UNAVAILABLE 반환
+            #         else:
+            #             return Response({
+            #                 'message': '본인인증 결과 토큰 파싱 API 호출 실패',
+            #                 'error_code': 'token_parsing_server'
+            #             }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+                    
+            # except Exception as e:
+            #     print(f"본인인증 처리 중 오류 발생: {str(e)}")
+            #     return Response({
+            #         'message': '본인인증 결과 토큰 파싱 API 호출 실패',
+            #         'error_code': 'token_parsing_server'
+            #     }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
@@ -265,7 +279,7 @@ class IdentityVerificationRecordView(views.APIView):
         )
     
     # CX 토큰 파싱 API 호출
-    def parse_token_via_api(self, token:str) -> dict:
+    def parse_token_via_api(self, token:str) -> tuple[bool, dict, str]: # parsing_success, result, error_type ("server/client_error")
         try:
             api_url = "https://cx.raonsecure.co.kr:18543/oacx/api/v1.0/trans/token"
             headers = { 'Content-Type': 'application/json' }
@@ -279,35 +293,31 @@ class IdentityVerificationRecordView(views.APIView):
                 timeout=30  # 30초 타임아웃
             )
             
-            # print(f"토큰 파싱 API 응답 상태: {response.status_code}")
-            # print(f"토큰 파싱 API 응답 내용: {response.text}")
-            
             if response.status_code == 200:
-                try:
-                    api_result = response.json()
-                    return api_result.get('data')
-                except json.JSONDecodeError as e:
-                    print(f"토큰 파싱 API의 응답 JSON 파싱 실패: {str(e)}")
-                    print(f"응답 내용: {response.text}")
-                    return None
-            else:
-                print(f"토큰 파싱 API 오류 - Status: {response.status_code}, Response: {response.text}")
-                return None
-                
+                api_result = response.json()
+                if api_result.get("oacxCode") == "OACX_SUCCESS":
+                    return True, api_result['data'], None # 파싱 결과
+                else: #OACX_TOKEN_ERROR
+                    return False, api_result['clientMessage'], 'client_error' # 에러메시지
+            
+            print(f"토큰 파싱 API 응답 상태: {response.status_code}")
+            print(f"토큰 파싱 API 응답 내용: {response.text}")
+            return False, None, 'server_error'
         except requests.exceptions.Timeout:
             print("토큰 파싱 API 타임아웃 발생")
-            return None
+            return False, None, 'server_error'
         except requests.exceptions.ConnectionError:
             print("토큰 파싱 API 연결 오류")
-            return None
+            return False, None, 'server_error'
         except Exception as e:
             print(f"토큰 파싱 API 호출 중 예외 발생: {str(e)}")
-            return None
+            return False, None, 'server_error'
     
     # CI 가공 (HMAC-SHA256 방법, 환경변수 시크릿 키 사용)
     def process_ci_with_hmac_sha256(self, ci):
         secret_key = settings.CI_SECRET_KEY
         if not secret_key:
+            print("ERROR: 환경변수에 CI_SECRET_KEY 없음")
             return None
         
         return hmac.new(
