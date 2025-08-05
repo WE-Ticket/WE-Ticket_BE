@@ -249,7 +249,8 @@ class IdentityVerificationRecordView(views.APIView):
             processed_ci = self.process_ci_with_hmac_sha256(original_ci)
             if User.objects.filter(processed_ci = processed_ci).exclude(user_id = user_id).exists(): # CI 동일한 계정 있으면
                 return Response({
-                    'error': 'CI가 동일한 다른 계정 존재',
+                    'message': '다른 계정에서 인증된 사용자',
+                    'error_code': 'duplicated_ci'
                 }, status=status.HTTP_400_BAD_REQUEST)
             user.processed_ci = processed_ci
             # 인증 상태, 시각 업데이트
