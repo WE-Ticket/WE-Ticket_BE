@@ -208,13 +208,15 @@ class IdentityVerificationRecordView(views.APIView):
                 verification_result = self.parse_token_via_api(token) # (CX API 호출)
                 if not verification_result:
                     return Response({
-                        'error': '본인인증 결과 토큰 파싱 실패',
+                        'message': '본인인증 결과 토큰 파싱 실패',
+                        'error_code': 'token_parsing'
                     }, status=status.HTTP_400_BAD_REQUEST)
                     
             except Exception as e:
                 print(f"본인인증 처리 중 오류 발생: {str(e)}")
                 return Response({
-                    'error': '본인인증 결과 토큰 파싱 실패'
+                    'message': '본인인증 결과 토큰 파싱 실패',
+                    'error_code': 'token_parsing'
                 }, status=status.HTTP_400_BAD_REQUEST)
         
         # 인증 시도 기록
@@ -233,7 +235,8 @@ class IdentityVerificationRecordView(views.APIView):
             processed_ci = self.process_ci_with_hmac_sha256(original_ci)
             if User.objects.filter(processed_ci = processed_ci).exclude(user_id = user_id).exists(): # CI 동일한 계정 있으면
                 return Response({
-                    'error': 'CI가 동일한 다른 계정 존재',
+                    'message': '다른 계정에서 인증된 사용자',
+                    'error_code': 'duplicated_ci'
                 }, status=status.HTTP_400_BAD_REQUEST)
             user.processed_ci = processed_ci
             # 인증 상태, 시각 업데이트
