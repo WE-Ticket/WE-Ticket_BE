@@ -4,6 +4,7 @@ from .views import *
 from drf_yasg import openapi
 from drf_yasg.views import get_schema_view
 
+
 schema_view = get_schema_view(
    openapi.Info(
       title="API 문서",
@@ -25,7 +26,8 @@ urlpatterns = [
    path('identity-verification-level/', IdentityVerificationLevelView.as_view(), name='identity-verification-level'),
    path('identity-verification-record/', IdentityVerificationRecordView.as_view(), name='identity-verification-record'),
 
-   path('create-did/', CreateDidView.as_view(), name='create-did'),
+   path("did/register/", RegisterDIDView.as_view()),
+   path("did/auth/", DIDAuthView.as_view()),
 
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),

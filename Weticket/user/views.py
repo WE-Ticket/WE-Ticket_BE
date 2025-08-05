@@ -1,18 +1,19 @@
 from django.shortcuts import render
 from rest_framework import status, views
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
 from .serializers import *
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from .models import *
+from transfer.models import TransferTracking
 from django.shortcuts import get_object_or_404
 from datetime import datetime
+import uuid
+import base64
 import json
-import requests
-import hmac
-import hashlib
-from django.conf import settings
+from .services.key_manager import KeyManager
+from .services.did_manager import DIDManager
+from .services.utils import sha256_digest, create_proof, attach_signature
         
 class CheckLoginIdDuplicateView(views.APIView):
 
@@ -111,7 +112,6 @@ class LoginView(views.APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class MyPageView(views.APIView):
-    permission_classes = [IsAuthenticated]
     """
     마이페이지 정보 조회
     """
@@ -135,7 +135,6 @@ class MyPageView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 class IdentityVerificationLevelView(views.APIView):
-    permission_classes = [IsAuthenticated]
     """
     내 인증 상태 조회
     """
@@ -164,10 +163,17 @@ class IdentityVerificationLevelView(views.APIView):
         )
 
 class IdentityVerificationRecordView(views.APIView):
-    permission_classes = [IsAuthenticated]
     """
     인증 정보 저장
-    """    
+    """
+    def create_temp_did(self):
+        """
+        임시 DID 생성 함수 (UUID 기반)
+        """
+        method_name="temp"
+        unique_id = str(uuid.uuid4())
+        return f"did:{method_name}:{unique_id}"
+    
     @swagger_auto_schema(
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
@@ -176,6 +182,16 @@ class IdentityVerificationRecordView(views.APIView):
                 "next_verification_level": openapi.Schema(type=openapi.TYPE_STRING),
                 "is_success": openapi.Schema(type=openapi.TYPE_BOOLEAN),
                 "verification_result": openapi.Schema(type=openapi.TYPE_STRING) # CX 호출 결과 반환된 (암호화된) 토큰을 그대로 전달
+                    # properties={
+                    #     "did": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "pid": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "name": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "phone": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "birthday": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "sex": openapi.Schema(type=openapi.TYPE_STRING),
+                    #     "provider": openapi.Schema(type=openapi.TYPE_STRING),
+                    # }                            
+                # )
             },
             required=["user_id", "next_verification_level", "is_success"],
             example={
@@ -196,65 +212,66 @@ class IdentityVerificationRecordView(views.APIView):
     )
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
+        # method = request.data.get('verification_method') # verification_result['pid']
         next_level = request.data.get('next_verification_level')
         is_success = request.data.get('is_success')
         token = request.data.get('verification_result') # not success이면 null
         
-        user = get_object_or_404(User, user_id=user_id)
-        
         # 본인인증 결과 JWT 토큰 파싱
         if is_success:
-            try:
-                verification_result = self.parse_token_via_api(token) # (CX API 호출)
-                if not verification_result:
-                    return Response({
-                        'message': '본인인증 결과 토큰 파싱 실패',
-                        'error_code': 'token_parsing'
-                    }, status=status.HTTP_400_BAD_REQUEST)
-                    
-            except Exception as e:
-                print(f"본인인증 처리 중 오류 발생: {str(e)}")
-                return Response({
-                    'message': '본인인증 결과 토큰 파싱 실패',
-                    'error_code': 'token_parsing'
-                }, status=status.HTTP_400_BAD_REQUEST)
+            encoded_payment = token.split('.')[1]
+            verification_result = json.loads(base64.urlsafe_b64decode(encoded_payment + '=' * (4 - len(encoded_payment) % 4)))
+            print("본인인증 결과: ", verification_result)
+            
+        user = get_object_or_404(User, user_id=user_id)
         
+        # did 구하기
+        did = ''
+        if is_success:
+            if next_level in ['mobile_id', 'mobile_id_totally'] :
+                did = verification_result['did']
+            elif next_level == 'general' and user.did == None: # 이미 발급된 임시 did 있으면 재발급X
+                did = self.create_temp_did()
+
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
             user_id = int(user_id),
+            # verification_method = method,
             prev_verification_level = user.verification_level,
             next_verification_level = next_level,
             is_successful = is_success
         )
         attemp_record.save()
         
-        # (성공 시에만) 수집한 개인정보 DB에 저장
+        # (성공 시에만) 수집한 개인정보 DB에 저장 (XXX: 암호화 필요)
         if is_success:
-            # CI 가공해서 식별키 생성
-            original_ci = verification_result.get('ci')
-            processed_ci = self.process_ci_with_hmac_sha256(original_ci)
-            if User.objects.filter(processed_ci = processed_ci).exclude(user_id = user_id).exists(): # CI 동일한 계정 있으면
-                return Response({
-                    'message': '다른 계정에서 인증된 사용자',
-                    'error_code': 'duplicated_ci'
-                }, status=status.HTTP_400_BAD_REQUEST)
-            user.processed_ci = processed_ci
             # 인증 상태, 시각 업데이트
             user.verification_level = next_level
             user.last_verification_datetime = timezone.now()
             # 필수 수집 정보
-            user.full_name = verification_result.get('name')
-            user.phone_number = verification_result.get('telno') or verification_result.get('phone')
+            if did != '':
+                user.did = did
+            user.full_name = verification_result['name']
+            user.phone_number = verification_result['phone']
             # 선택 수집 정보 (추가VC인증에선 여기까지 필수)
-            birthday = verification_result.get('birth') or verification_result.get('birthday')
-            user.birth_date = datetime.strptime(birthday, '%Y%m%d').date() if birthday else None
-            user.sex = verification_result.get('sex') or verification_result.get('gender')
-            # 추가VC인증 기록
-            if next_level == 'mobile_id':
-                user.address = verification_result.get('address')
-            
+            user.birth_date = datetime.strptime(verification_result['birthday'], '%Y%m%d').date() if 'birthday' in verification_result.keys() else None
+            user.sex = verification_result['sex']  if 'sex' in verification_result.keys() else None
             user.save()
             
+            # 추가VC인증 기록
+            if next_level == 'mobile_id_totally':
+                if TransferTracking.objects.filter(user__user_id=user_id).exists():
+                    transfer_tracking = get_object_or_404(TransferTracking, user__user_id=user_id)
+                    transfer_tracking.address = verification_result['address']
+                    transfer_tracking.updated_at = timezone.now()
+                    transfer_tracking.save()
+                else:
+                    transfer_tracking = TransferTracking.objects.create(
+                        user = user,
+                        address = verification_result['address']
+                    )
+                    transfer_tracking.save()
+        
         return Response(
             {
                 'message': '본인인증 결과 저장 완료',
@@ -263,110 +280,102 @@ class IdentityVerificationRecordView(views.APIView):
             },
             status=status.HTTP_201_CREATED
         )
-    
-    # CX 토큰 파싱 API 호출
-    def parse_token_via_api(self, token:str) -> dict:
-        try:
-            api_url = "https://cx.raonsecure.co.kr:18543/oacx/api/v1.0/trans/token"
-            headers = { 'Content-Type': 'application/json' }
-            payload = { 'token': token }
-            
-            # API 호출
-            response = requests.post(
-                api_url, 
-                json=payload, 
-                headers=headers,
-                timeout=30  # 30초 타임아웃
-            )
-            
-            # print(f"토큰 파싱 API 응답 상태: {response.status_code}")
-            # print(f"토큰 파싱 API 응답 내용: {response.text}")
-            
-            if response.status_code == 200:
-                try:
-                    api_result = response.json()
-                    return api_result.get('data')
-                except json.JSONDecodeError as e:
-                    print(f"토큰 파싱 API의 응답 JSON 파싱 실패: {str(e)}")
-                    print(f"응답 내용: {response.text}")
-                    return None
-            else:
-                print(f"토큰 파싱 API 오류 - Status: {response.status_code}, Response: {response.text}")
-                return None
-                
-        except requests.exceptions.Timeout:
-            print("토큰 파싱 API 타임아웃 발생")
-            return None
-        except requests.exceptions.ConnectionError:
-            print("토큰 파싱 API 연결 오류")
-            return None
-        except Exception as e:
-            print(f"토큰 파싱 API 호출 중 예외 발생: {str(e)}")
-            return None
-    
-    # CI 가공 (HMAC-SHA256 방법, 환경변수 시크릿 키 사용)
-    def process_ci_with_hmac_sha256(self, ci):
-        secret_key = settings.CI_SECRET_KEY
-        if not secret_key:
-            return None
-        
-        return hmac.new(
-            secret_key.encode('utf-8'),
-            ci.encode('utf-8'),
-            hashlib.sha256
-        ).hexdigest()
 
-
-
-import uuid
-class CreateDidView(views.APIView):
-    def create_temp_did(self):
-        # 임시 DID 생성 (UUID 기반)
-        method_name = "weticket"
-        unique_id = str(uuid.uuid4())
-        return f"did:{method_name}:{unique_id}"
-
-    @swagger_auto_schema(
-        request_body=openapi.Schema(
-            type=openapi.TYPE_OBJECT,
-            required=["user_id", "public_key"],
-            properties={
-                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER, description="사용자 ID"),
-                "public_key": openapi.Schema(type=openapi.TYPE_STRING, description="공개키"),
-                "attestation": openapi.Schema(type=openapi.TYPE_STRING, description="Key Attestation JWT 또는 null", nullable=True),
-            },
-            example={
-                "user_id": 1,
-                "public_key": "d3k3ks0d9fkj3",
-                "attestation": None
-            }
-        ),
-        responses={
-            200: openapi.Schema(
-                type=openapi.TYPE_OBJECT,
-                properties={
-                    "did": openapi.Schema(type=openapi.TYPE_STRING, description="발급된 DID"),
-                    "status": openapi.Schema(type=openapi.TYPE_STRING, description="성공 여부 메시지"),
-                }
-            ),
-            400: "잘못된 요청"
-        }
-    )
+did_manager = DIDManager()
+key_manager = KeyManager()
+class DIDAuthView(views.APIView):
     def post(self, request):
-        user_id = request.data.get("user_id")
-        public_key = request.data.get("public_key")
-        attestation = request.data.get("attestation", None)
+        did = request.data.get("did")
+        key_id = request.data.get("key_id")
+        nonce = request.data.get("nonce", "random_nonce_123")
 
-        if user_id is None or public_key is None:
-            return Response({"error": "user_id와 public_key는 필수입니다."}, status=status.HTTP_400_BAD_REQUEST)
+        did_doc = did_manager.get_document(did)
+        if not did_doc:
+            return Response({"error": "DID not found"}, status=404)
 
-        # TODO: 실제 공개키 검증이나 attestation 검증 로직이 필요하다면 여기 추가
-
-        did = self.create_temp_did()
-
-        # TODO: 필요하면 user_id와 공개키, DID 매핑 DB 저장 로직 추가
-
-        return Response({
+        proof = create_proof(did, key_id, purpose="authentication")
+        payload = {
             "did": did,
-            "status": "success"
-        }, status=status.HTTP_200_OK)
+            "authNonce": nonce,
+            "proof": proof
+        }
+
+        digest = sha256_digest(json.dumps(payload).encode())
+        signature = key_manager.sign(key_id, digest)
+        proof = attach_signature(proof, signature.encode() if isinstance(signature, str) else signature)
+
+        payload["proof"] = proof
+        return Response(payload)
+class RegisterDIDView(views.APIView):
+    def post(self, request):
+        owner_did_doc = request.data.get("ownerDidDoc")
+        if isinstance(owner_did_doc, str):
+            try:
+                owner_did_doc = json.loads(owner_did_doc)
+            except Exception:
+                return Response({"error": "Invalid ownerDidDoc format"}, status=400)
+
+        did = owner_did_doc.get("id")
+        key_id = owner_did_doc.get("publicKey", [{}])[0].get("id")
+        public_key_pem = owner_did_doc.get("publicKey", [{}])[0].get("publicKeyPem")
+
+        if not did or not key_id or not public_key_pem:
+            return Response({"error": "Missing DID or public key info"}, status=400)
+
+        # 이미 등록된 DID 중복 체크
+        if User.objects.filter(did=did).exists():
+            return Response({"error": "DID already registered"}, status=409)
+
+        # proof 필드 검사
+        proof = owner_did_doc.get("proof")
+        if not proof:
+            return Response({"error": "Missing proof"}, status=400)
+
+        try:
+            proof_value = proof["proofValue"]
+            verification_method = proof["verificationMethod"]
+            # 서명 검증 생략
+        except KeyError:
+            return Response({"error": "Invalid proof format"}, status=400)
+
+        # username 파라미터가 필수라고 가정
+        login_id = request.data.get("login_id")
+        if not login_id:
+            return Response({"error": "Missing login_id"}, status=400)
+
+        # 해당 login_id 유저 조회
+        try:
+            user = User.objects.get(login_id=login_id)
+        except User.DoesNotExist:
+            return Response({"error": "User not found"}, status=404)
+
+        # User 모델에 did, public_key, 등록 시간 업데이트
+        user.did = did
+        # public_key 필드는 User 모델에 없으니, 필요한 경우 확장하세요
+        # user.public_key = public_key_pem
+        user.registered_at = timezone.now()
+        user.save()
+
+        # InvokedDidDoc 생성 (더미 서명 포함)
+        invoked_doc = {
+            "id": did,
+            "publicKey": [{
+                "id": key_id,
+                "type": "EcdsaSecp256r1VerificationKey2019",
+                "controller": did,
+                "publicKeyPem": public_key_pem,
+            }],
+            "authentication": [key_id],
+            "created": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "proof": {
+                "type": "DummySignature",
+                "created": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "proofPurpose": "assertionMethod",
+                "verificationMethod": verification_method,
+                "proofValue": "dummy-signature"
+            }
+        }
+
+        # 블록체인 등록 연동은 TODO
+
+        return Response({"message": "DID registered successfully", "invokedDidDoc": invoked_doc}, status=201)
