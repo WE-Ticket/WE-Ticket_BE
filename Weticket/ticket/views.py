@@ -55,7 +55,7 @@ class PerformanceSeatDetailView(views.APIView):
             # 등급에 해당하는 좌석 (해당 세션 기준)
             seats = Seat.objects.filter(seat_pricing=sp, performance_session=session)
 
-            reserved_seat_ids = set(Ticket.objects.filter(performance_session=session, seat__in=seats).values_list('seat_id', flat=True))
+            reserved_seat_ids = set(seats.exclude(reservation_status='available').values_list('seat_id', flat=True))
 
             zone_dict = {}
 
@@ -130,7 +130,7 @@ class SeatZoneLayoutView(views.APIView):
         seat_pricing = SeatPricing.objects.filter(performance=session.performance, seat_grade=seats.first().seat_pricing.seat_grade).first()
         price = seat_pricing.price if seat_pricing else None
 
-        reserved_seat_ids = set(Ticket.objects.filter(performance_session=session, seat__in=seats).values_list('seat_id', flat=True))
+        reserved_seat_ids = set(seats.exclude(reservation_status='available').values_list('seat_id', flat=True))
 
         seat_layout = []
         for row in sorted_rows:
@@ -257,13 +257,18 @@ class TicketCreateView(views.APIView):
 
         try:
             ticket = Ticket.objects.create(
-                user=user,
                 performance_session=session,
                 seat=seat,
                 transaction_hash=tx_hash,
                 nft_token_id=token_id,
                 nft_status='issued'
             )
+            ticket_ownership = TicketOwnership.objects.create(
+                ticket=ticket,
+                user=user,
+            )
+            seat.reservation_status='sold'
+            seat.save()
         except Exception as e:
             return Response({
                 "error": "티켓 DB 저장 실패",
@@ -303,7 +308,7 @@ class TicketMintCallbackView(views.APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         try:
-            ticket = Ticket.objects.get(nft_token_id=token_id, is_disabled=False)
+            ticket = Ticket.objects.get(nft_token_id=token_id)
             if not ticket:
                 return Response({"error": "nft 토큰 id에 맞는 티켓이 없습니다."}, status=status.HTTP_404_NOT_FOUND)
         except Ticket.DoesNotExist:

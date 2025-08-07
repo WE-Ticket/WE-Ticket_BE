@@ -88,9 +88,9 @@ class PerformanceSessionSerializer(serializers.ModelSerializer):
         fields = ['performance_session_id', 'session_datetime', 'remaining_seats', 'is_available']
 
     def get_remaining_seats(self, obj):
-        total_seats = Seat.objects.filter(seat_pricing__performance=obj.performance, performance_session=obj).count()
-        reserved_seats = Ticket.objects.filter(performance_session=obj).count()
-        return total_seats - reserved_seats
+        total_seats = Seat.objects.filter(seat_pricing__performance=obj.performance, performance_session=obj)
+        reserved_seats = total_seats.exclude(reservation_status='available')
+        return total_seats.count() - reserved_seats.count()
     
     def get_session_datetime(self, obj):
         dt = localtime(obj.session_datetime).replace(tzinfo=None)
@@ -122,7 +122,7 @@ class TicketCreateSerializer(serializers.Serializer):
         except Seat.DoesNotExist:
             raise serializers.ValidationError("Invalid seat_id for this session.")
 
-        if Ticket.objects.filter(performance_session=data['performance_session'], seat=seat, is_disabled=False).exists():
+        if seat.reservation_status != 'available':
             raise serializers.ValidationError("This seat is already reserved.")
 
         try:
