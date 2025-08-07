@@ -14,3 +14,6 @@ python-dotenv
 djangorestframework-simplejwt
 channels
 daphne
+cryptography
+base58
+cbor2

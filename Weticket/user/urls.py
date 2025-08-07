@@ -26,7 +26,7 @@ urlpatterns = [
    path('identity-verification-level/', IdentityVerificationLevelView.as_view(), name='identity-verification-level'),
    path('identity-verification-record/', IdentityVerificationRecordView.as_view(), name='identity-verification-record'),
 
-   path('create-did/', CreateDidView.as_view(), name='create-did'),
+   path("did/register/", RegisterDIDView.as_view()),
    path("token/refresh/", TokenRefreshView.as_view(), name='token-refresh'),
 
     # Swagger UI 경로 추가

@@ -38,6 +38,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     # 예를 들어 login_id 필드를 username 필드로 덮어쓰기 가능 (선택)
 
     did = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    public_key = models.TextField(null=True, blank=True)
     
     # 본인인증
     verification_level = models.CharField(

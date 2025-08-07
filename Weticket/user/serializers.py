@@ -109,3 +109,12 @@ class MyPageSerializer(serializers.ModelSerializer):
             user__user_id = obj.user_id
         )
         return len(payment_history)
+    
+class DIDAuthSerializer(serializers.Serializer):
+    did = serializers.CharField()
+    key_id = serializers.CharField()
+    nonce = serializers.CharField(required=False)
+
+class RegisterDIDSerializer(serializers.Serializer):
+    login_id = serializers.CharField()
+    ownerDidDoc = serializers.JSONField()
