@@ -254,7 +254,8 @@ class IdentityVerificationRecordView(views.APIView):
                 }, status=status.HTTP_400_BAD_REQUEST)
             user.processed_ci = processed_ci
             # 인증 상태, 시각 업데이트
-            user.verification_level = next_level
+            if next_level == 'mobile_id': # 추가VC인증이면 level 바로 업뎃, 일반인증이면 DID 발급 성공 시 update_verification_level 함수 호출
+                user.verification_level = next_level
             user.last_verification_datetime = timezone.now()
             # 필수 수집 정보
             user.full_name = verification_result.get('name')
@@ -326,6 +327,22 @@ class IdentityVerificationRecordView(views.APIView):
             hashlib.sha256
         ).hexdigest()
 
+def update_verification_level(user_id) -> str:
+    user = get_object_or_404(User, user_id=user_id)
+    
+    IDENTITY_VERIFICATION_LEVEL = [
+        'none', # 미인증
+        'general', # 일반 인증
+        'mobile_id' # 완전 인증 (mobile_id_totally)
+    ]
+    prev_level_idx = IDENTITY_VERIFICATION_LEVEL.index(user.verification_level)
+    next_level_idx = prev_level_idx + 1 if prev_level_idx < 2 else 2
+    next_level = IDENTITY_VERIFICATION_LEVEL[next_level_idx]
+    
+    user.verification_level = next_level
+    user.save()
+    
+    return next_level
 
 
 import uuid
