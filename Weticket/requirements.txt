@@ -16,3 +16,4 @@ channels
 daphne
 cryptography
 base58
+cbor2

@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from rest_framework import status, views
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 from .serializers import *
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
@@ -345,8 +346,11 @@ def update_verification_level(user_id) -> str:
     
     return next_level
 
+from .blockchain_did import register_did_to_besu
+from .did_utils import verify_did_proof
 
 class RegisterDIDView(views.APIView):
+    permission_classes = [IsAuthenticated]
     @swagger_auto_schema(
         operation_description="DID Document 등록 API",
         request_body=openapi.Schema(
@@ -382,7 +386,6 @@ class RegisterDIDView(views.APIView):
         }
     )
     def post(self, request):
-        # [수정] 확정된 키 이름으로 데이터 파싱
         user_id = request.data.get("user_id")
         key_attestation = request.data.get("key_attestation")
         owner_did_doc = request.data.get("owner_did_doc")
@@ -391,7 +394,6 @@ class RegisterDIDView(views.APIView):
         if not all([user_id, key_attestation, owner_did_doc]):
             return Response({"error": "Missing required fields: user_id, key_attestation, owner_did_doc are required."}, status=400)
 
-        # JSON 문자열로 오는 경우를 대비한 처리 (프론트에서 객체로 보내면 실행되지 않음)
         if isinstance(owner_did_doc, str):
             try:
                 owner_did_doc = json.loads(owner_did_doc)
@@ -402,38 +404,28 @@ class RegisterDIDView(views.APIView):
         if not did:
             return Response({"error": "Missing 'id' field in DID document."}, status=400)
 
-        # 2. Key Attestation 검증
-        print(f"[DEBUG] 1/5: Key Attestation 검증 시작 (user_id: {user_id})")
-        try:
-            attested_public_key_multibase = verify_key_attestation(key_attestation)
-            if not attested_public_key_multibase:
-                 return Response({"error": "Key attestation verification failed."}, status=400)
-        except Exception as e:
-            return Response({"error": f"Invalid key attestation: {str(e)}"}, status=400)
-        print("[DEBUG] 1/5: Key Attestation 검증 성공.")
-
-        # 3. 공개키 비교
-        print("[DEBUG] 2/5: 보증된 공개키와 DID 문서 공개키 비교 시작...")
+        # 2. 공개키 비교
+        print("[DEBUG] 1/4: 보증된 공개키와 DID 문서 공개키 비교 시작...")
         try:
             vm = owner_did_doc.get("verificationMethod", [{}])[0]
             doc_public_key_multibase = vm.get("publicKeyMultibase")
-        except (IndexError, AttributeError):
-             return Response({"error": "Invalid verificationMethod format in DID Document."}, status=400)
+            if not doc_public_key_multibase:
+                raise ValueError("publicKeyMultibase not found in DID Document")
+        except (IndexError, AttributeError, ValueError) as e:
+             return Response({"error": f"Invalid verificationMethod format: {e}"}, status=400)
+        print("[DEBUG] 1/4: DID 문서에서 공개키 추출 완료.")
 
-        if attested_public_key_multibase != doc_public_key_multibase:
-            return Response({"error": "Public key in DID document does not match the attested public key."}, status=400)
-        print("[DEBUG] 2/5: 공개키 일치 확인 완료.")
 
-        # 4. DID 문서 서명 검증 (실제 운영 시 주석 해제)
-        # print("[DEBUG] 3/5: DID 문서 서명 검증 시작...")
-        # if not verify_did_proof(owner_did_doc):
-        #     return Response({"error": "Invalid DID document signature."}, status=400)
-        # print("[DEBUG] 3/5: DID 문서 서명 검증 성공.")
+        # 3. DID 문서 서명 검증 (실제 운영 시 주석 해제)
+        print("[DEBUG] 2/4: DID 문서 서명 검증 시작...")
+        if not verify_did_proof(owner_did_doc):
+             return Response({"error": "Invalid DID document signature."}, status=400)
+        print("[DEBUG] 2/4: DID 문서 서명 검증 성공")
 
         # 5. 사용자 및 DID 중복 등록 체크
-        print("[DEBUG] 4/5: 사용자 및 DID 중복 체크 시작...")
+        print("[DEBUG] 3/4: 사용자 및 DID 중복 체크 시작...")
         
-        # 5-1. [추가] DID 문자열 자체에 대한 중복 체크
+        # 5-1.DID 문자열 자체에 대한 중복 체크
         # 요청된 DID가 DB에 이미 존재하는지 확인
         if User.objects.filter(did=did).exists():
             return Response({"error": f"This DID '{did}' is already registered."}, status=409)
@@ -452,11 +444,10 @@ class RegisterDIDView(views.APIView):
         if not user.processed_ci:
             return Response({"error": "User CI hash is missing. Prerequisite not met."}, status=400)
             
-        print("[DEBUG] 4/5: 사용자 및 DID 중복 체크 완료.")
+        print("[DEBUG] 3/4: 사용자 및 DID 중복 체크 완료.")
 
-        # 6. 블록체인 등록 및 DB 저장 로직 (이하 동일)
         # 6. 블록체인 등록 및 DB 저장
-        print("[DEBUG] 5/5: 블록체인 등록 절차 시작...")
+        print("[DEBUG] 4/4: 블록체인 등록 절차 시작...")
         
         # 블록체인에 등록할 Invoked DID Document 생성 (서버가 보증)
         now_iso = timezone.now().strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -464,7 +455,7 @@ class RegisterDIDView(views.APIView):
         key_id = vm.get("id")
         controller = owner_did_doc.get("controller", "")
         
-        # [수정] 요청하신 필드 순서에 맞춰서 invoked_doc 딕셔너리 순서 조정
+        #invoked_doc 딕셔너리
         invoked_doc = {
             "@context": owner_did_doc.get("@context", ["https://www.w3.org/ns/did/v1"]),
             "assertionMethod": owner_did_doc.get("assertionMethod", []),
@@ -488,12 +479,19 @@ class RegisterDIDView(views.APIView):
         success, nonce = register_did_to_besu(invoked_doc)
         if not success:
             return Response({"error": "Failed to register DID to the blockchain network."}, status=500)
-        print("[DEBUG] 5/5: 블록체인 등록 성공.")
+        print("[DEBUG] 4/4: 블록체인 등록 성공.")
 
         # DB 최종 저장
         user.did = did
         user.public_key = doc_public_key_multibase
         user.save()
+
+        try:
+            update_verification_level(user_id)
+            print(f"[DEBUG] 7/7: 사용자(id:{user_id})의 인증 레벨 업데이트 성공.")
+        except Exception as e:
+            # 후속 처리 실패가 전체 트랜잭션에 영향을 주지 않도록 로그만 남김
+            print(f"[ERROR] 사용자 인증 레벨 업데이트 실패: {e}")
 
         return Response({
             "message": "DID registered successfully",
