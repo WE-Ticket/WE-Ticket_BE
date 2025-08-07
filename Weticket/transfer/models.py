@@ -15,8 +15,10 @@ class TransferTicket(models.Model):
     is_public_transfer = models.BooleanField(default=False)
     transfer_ticket_price = models.PositiveIntegerField()
     created_datetime = models.DateTimeField(auto_now_add=True)
-    buyer_payment = models.ForeignKey('ticket.Payment', on_delete=models.SET_NULL, db_column='buyer_payment_id', related_name='buyer_transferticket', null=True, blank=True)
-    seller_refund = models.ForeignKey('ticket.Payment', on_delete=models.SET_NULL, db_column='seller_refund_id', related_name='seller_transferticket', null=True, blank=True)
+    
+    from_user = models.ForeignKey('user.User', on_delete=models.CASCADE, related_name='from_user')
+    to_user = models.ForeignKey('user.User', on_delete=models.CASCADE, related_name='to_user', null=True, blank=True)
+    
     finished_datetime = models.DateTimeField(null=True, blank=True)
     transfer_status = models.CharField(max_length=20, choices=TRANSFER_STATUS_CHOICES, default='pending')
     transaction_hash = models.BinaryField(max_length=32, null=True, blank=True)
