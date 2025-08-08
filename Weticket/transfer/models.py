@@ -12,15 +12,17 @@ class TransferTicket(models.Model):
     ]
     transfer_ticket_id = models.AutoField(primary_key=True, db_column='transfer_ticket_id')
     ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="transfer_tickets")
-    is_public_transfer = models.BooleanField(default=False)
-    transfer_ticket_price = models.PositiveIntegerField()
-    created_datetime = models.DateTimeField(auto_now_add=True)
     
     from_user = models.ForeignKey('user.User', on_delete=models.CASCADE, related_name='from_user')
     to_user = models.ForeignKey('user.User', on_delete=models.CASCADE, related_name='to_user', null=True, blank=True)
     
-    finished_datetime = models.DateTimeField(null=True, blank=True)
+    is_public_transfer = models.BooleanField(default=False)
+    transfer_ticket_price = models.PositiveIntegerField()
+    
     transfer_status = models.CharField(max_length=20, choices=TRANSFER_STATUS_CHOICES, default='pending')
+
+    created_datetime = models.DateTimeField(auto_now_add=True)
+    finished_datetime = models.DateTimeField(null=True, blank=True)
     transaction_hash = models.BinaryField(max_length=32, null=True, blank=True)
 
     class Meta:
