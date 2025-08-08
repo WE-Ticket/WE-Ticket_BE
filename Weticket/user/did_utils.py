@@ -19,7 +19,7 @@ def verify_did_proof(did_doc: dict) -> bool:
 
     try:
         # [수정] Base64 디코딩 대신 Base58 디코딩 사용
-        signature = base58.b58decode(proof_value_b58 + '==')
+        signature = base58.b58decode(proof_value_b58)
     except Exception as e:
         print(f"[FAIL] 서명 검증 실패: proofValue 디코딩 오류 - {e}")
         return False
