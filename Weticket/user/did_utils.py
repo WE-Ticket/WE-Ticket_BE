@@ -5,7 +5,7 @@ import json
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
+from cryptography.hazmat.primitives.asymmetric.utils import Prehashed, encode_dss_signature
 
 def verify_did_proof(did_doc: dict) -> bool:
     """DID Document의 proof(서명) 필드를 검증합니다."""
@@ -20,9 +20,35 @@ def verify_did_proof(did_doc: dict) -> bool:
 
     try:
         # [수정] Base64 디코딩 대신 Base58 디코딩 사용
-        signature = base58.b58decode(proof_value_b58)
+        raw_signature_from_client = base58.b58decode(proof_value_b58)
     except Exception as e:
         print(f"[FAIL] 서명 검증 실패: proofValue 디코딩 오류 - {e}")
+        return False
+    
+    # ★★★ [추가] 서명 길이 처리 로직 ★★★
+    raw_signature = raw_signature_from_client
+    print(f"[DEBUG] 수신된 서명 길이: {len(raw_signature_from_client)}")
+    
+    # 수신된 서명이 65바이트이면, 맨 앞 1바이트(복구 ID)를 제거하고 뒤 64바이트만 사용
+    if len(raw_signature_from_client) == 65:
+        raw_signature = raw_signature_from_client[1:]
+        print("[DEBUG] 65바이트 서명 감지. 앞 1바이트 제거 후 64바이트로 처리.")
+    # ★★★ 로직 끝 ★★★
+    
+    # --- [추가] Raw 서명을 DER 형식으로 변환하는 로직 ---
+    try:
+        if len(raw_signature) != 64:
+            print(f"[FAIL] 서명 검증 실패: Raw 서명의 길이가 64바이트가 아닙니다 (길이: {len(raw_signature)})")
+            return False
+        
+        # 64바이트를 32바이트씩 잘라 r과 s 정수 값으로 변환
+        r = int.from_bytes(raw_signature[:32], 'big')
+        s = int.from_bytes(raw_signature[32:], 'big')
+
+        # cryptography 라이브러리가 기대하는 ASN.1 DER 형식으로 변환
+        signature = encode_dss_signature(r, s)
+    except Exception as e:
+        print(f"[FAIL] 서명 검증 실패: Raw 서명을 DER로 변환 중 오류 - {e}")
         return False
 
     vm_list = did_doc.get("verificationMethod", [])
@@ -74,6 +100,7 @@ def verify_did_proof(did_doc: dict) -> bool:
     print("서버 digest:", hashed_message.hex())
 
     try:
+        # ECDSA 서명은 해시된 메시지를 검증
         public_key.verify(signature, hashed_message, ec.ECDSA(Prehashed(hashes.SHA256())))
         print("[SUCCESS] 서명 검증 성공!")
         return True
