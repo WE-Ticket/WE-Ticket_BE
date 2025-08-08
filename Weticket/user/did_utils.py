@@ -56,18 +56,21 @@ def verify_did_proof(did_doc: dict) -> bool:
         return False
     
     # --- [수정] 서명 대상이 된 원본 데이터를 재구성하는 방식 변경 ---
-    doc_to_verify = did_doc.copy()
+    doc_to_verify = json.loads(json.dumps(did_doc))  # deepcopy
+    if "proof" in doc_to_verify and "proofValue" in doc_to_verify["proof"]:
+        del doc_to_verify["proof"]["proofValue"]
 
-    # proof 객체는 남겨두되, 그 안의 proofValue만 삭제하여 원본 데이터를 재구성
-    if 'proof' in doc_to_verify and isinstance(doc_to_verify['proof'], dict) and 'proofValue' in doc_to_verify['proof']:
-        doc_to_verify['proof'] = doc_to_verify['proof'].copy()
-        del doc_to_verify['proof']['proofValue']
-    
-    
-    message = json.dumps(doc_to_verify, separators=(',', ':')).encode('utf-8')
+    message = json.dumps(doc_to_verify, separators=(',', ':'), sort_keys=True).encode("utf-8")
+     # 디버깅을 위해 추가
+    print("--- SERVER SIDE ---")
+    print("Verifying JSON String:", message.decode('utf-8'))
+    # 디버깅 끝
     digest = hashes.Hash(hashes.SHA256())
     digest.update(message)
     hashed_message = digest.finalize()
+
+    # 디버그: digest 값 비교
+    print("서버 digest:", hashed_message.hex())
 
     try:
         # ECDSA 서명은 해시된 메시지를 검증
