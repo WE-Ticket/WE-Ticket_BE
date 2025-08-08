@@ -64,7 +64,7 @@ def verify_did_proof(did_doc: dict) -> bool:
         del doc_to_verify['proof']['proofValue']
     
     
-    message = json.dumps(doc_to_verify, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    message = json.dumps(doc_to_verify, separators=(',', ':')).encode('utf-8')
     digest = hashes.Hash(hashes.SHA256())
     digest.update(message)
     hashed_message = digest.finalize()
