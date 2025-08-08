@@ -490,25 +490,22 @@ class VerifyEntryByNFCView(views.APIView):
         try:
             user = User.objects.get(user_id=user_id)
             ticket = Ticket.objects.get(ticket_id=ticket_id)
-
-            if ticket.user != user:
+            ticket_ownership = TicketOwnership.objects.get(ticket=ticket)
+            
+            # 중앙DB에서 소유권 확인
+            if ticket_ownership.user != user:
                 return Response({"success": False, "message": "티켓과 유저 정보가 일치하지 않습니다."}, status=status.HTTP_403_FORBIDDEN)
+            
+            # 입장 승인 시 DB 업데이트
+            ticket_ownership.ticket_status = 'completed'
+            ticket_ownership.complete_datetime = timezone.now()
+            ticket_ownership.save()
 
-            # 블록체인 검증 로직
-            did = get_did_by_token_id(ticket.nft_token_id)
-            print("did 조회 완료:", did) # test 후 삭제할 것
-            # TODO: 영지식 검증?
-
-            # 성공 시 입장 처리
-            ticket.ticket_status = 'completed'
-            ticket.complete_datetime = timezone.now()
-            ticket.save()
-
-            return Response({"success": True})
+            return Response({"success": True}, status=status.HTTP_200_OK)
 
         except User.DoesNotExist:
             return Response({"success": False, "message": "존재하지 않는 사용자입니다."}, status=status.HTTP_404_NOT_FOUND)
-        except Ticket.DoesNotExist:
+        except (Ticket.DoesNotExist, TicketOwnership.DoesNotExist):
             return Response({"success": False, "message": "존재하지 않는 티켓입니다."}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({"success": False, "message": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -531,10 +528,13 @@ class ManualVerifyInfoView(views.APIView):
         try:
             user = User.objects.get(user_id=user_id)
             ticket = Ticket.objects.get(ticket_id=ticket_id)
+            ticket_ownership = TicketOwnership.objects.get(ticket=ticket)
 
-            if ticket.user != user:
-                return Response({"message": "티켓과 사용자 정보가 일치하지 않습니다."}, status=status.HTTP_403_FORBIDDEN)
+            # 중앙DB에서 소유권 확인
+            if ticket_ownership.user != user:
+                return Response({"success": False, "message": "티켓과 유저 정보가 일치하지 않습니다."}, status=status.HTTP_403_FORBIDDEN)
 
+            # 반환
             res_data = {
                 "full_name": user.full_name,
                 "birth_date": user.birth_date,
@@ -546,7 +546,7 @@ class ManualVerifyInfoView(views.APIView):
             return Response(res_data, status=status.HTTP_200_OK)
         except User.DoesNotExist:
             return Response({"message": "존재하지 않는 사용자입니다."}, status=status.HTTP_404_NOT_FOUND)
-        except Ticket.DoesNotExist:
+        except (Ticket.DoesNotExist, TicketOwnership.DoesNotExist):
             return Response({"message": "존재하지 않는 티켓입니다."}, status=status.HTTP_404_NOT_FOUND)
 
 
@@ -569,13 +569,11 @@ class ManualVerifyCheckView(views.APIView):
         try:
             user = User.objects.get(user_id=user_id)
             ticket = Ticket.objects.get(ticket_id=ticket_id)
+            ticket_ownership = TicketOwnership.objects.get(ticket=ticket)
 
-            # 사용자와 티켓 소유자 불일치
-            if ticket.user != user:
-                return Response(
-                    {"success": False, "message": "티켓과 사용자 정보가 일치하지 않습니다."},
-                    status=status.HTTP_403_FORBIDDEN
-                )
+            # 중앙DB에서 소유권 확인
+            if ticket_ownership.user != user:
+                return Response({"success": False, "message": "티켓과 유저 정보가 일치하지 않습니다."}, status=status.HTTP_403_FORBIDDEN)
 
             # 검표 코드 일치 여부 확인
             if ticket.performance_session.validator_auth_code != validator_auth_code:
@@ -584,10 +582,10 @@ class ManualVerifyCheckView(views.APIView):
                     status=status.HTTP_403_FORBIDDEN
                 )
 
-            # 입장 처리
-            ticket.ticket_status = 'completed'
-            ticket.complete_datetime = timezone.now()
-            ticket.save()
+            # 입장 승인 시 DB 업데이트
+            ticket_ownership.ticket_status = 'completed'
+            ticket_ownership.complete_datetime = timezone.now()
+            ticket_ownership.save()
 
             return Response({"success": True}, status=status.HTTP_200_OK)
 
@@ -596,7 +594,7 @@ class ManualVerifyCheckView(views.APIView):
                 {"success": False, "message": "존재하지 않는 사용자입니다."},
                 status=status.HTTP_404_NOT_FOUND
             )
-        except Ticket.DoesNotExist:
+        except (Ticket.DoesNotExist, TicketOwnership.DoesNotExist):
             return Response(
                 {"success": False, "message": "존재하지 않는 티켓입니다."},
                 status=status.HTTP_404_NOT_FOUND
@@ -634,9 +632,10 @@ class VerifyGateStartView(views.APIView):
             
             try:
                 ticket = Ticket.objects.get(ticket_id=ticket_id)
-
+                ticket_ownership = TicketOwnership.objects.get(ticket=ticket)
+                
                 # DB에서 ticket 정보 체크
-                if ticket.ticket_status == 'completed':
+                if ticket_ownership.ticket_status == 'completed':
                     async_to_sync(channel_layer.group_send)(
                         group_name,
                         {
@@ -655,7 +654,7 @@ class VerifyGateStartView(views.APIView):
                         }
                     )
                 
-            except Ticket.DoesNotExist:
+            except (Ticket.DoesNotExist, TicketOwnership.DoesNotExist):
                 async_to_sync(channel_layer.group_send)(
                     group_name,
                     {
