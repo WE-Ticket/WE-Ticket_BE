@@ -391,6 +391,7 @@ class PaymentHistoryView(views.APIView):
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
 
+
 class TicketDetailView(views.APIView):
     permission_classes = [IsAuthenticated]
     """
@@ -409,8 +410,8 @@ class TicketDetailView(views.APIView):
     def post(self, request, format=None):
         ticket_id = request.data.get('ticket_id')
         
-        ticket = get_object_or_404(TicketOwnership, ticket=ticket_id)
-        serializer = TicketDetailSerializer(ticket)
+        ticket_ownership = get_object_or_404(TicketOwnership, ticket=ticket_id)
+        serializer = TicketDetailSerializer(ticket_ownership)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
 
