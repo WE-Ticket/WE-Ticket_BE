@@ -14,7 +14,7 @@ def verify_did_proof(did_doc: dict) -> bool:
     proof_value_multibase = proof.get("proofValue") or proof.get("proof_value")
     verification_method_ref = proof.get("verificationMethod") or proof.get("verification_method")
 
-    if not proof_value_b58 or not verification_method_ref:
+    if not proof_value_multibase or not verification_method_ref:
         print("[FAIL] 서명 검증 실패: proof 필드 또는 하위 필드 누락")
         return False
     
