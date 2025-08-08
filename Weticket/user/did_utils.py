@@ -6,6 +6,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.utils import Prehashed, encode_dss_signature
+from cryptography.hazmat.primitives import serialization
 
 def verify_did_proof(did_doc: dict) -> bool:
     """DID Document의 proof(서명) 필드를 검증합니다."""
@@ -79,6 +80,11 @@ def verify_did_proof(did_doc: dict) -> bool:
     try:
         # Multibase 'z' 접두사 제거 후 Base58 디코딩
         pubkey_bytes = base58.b58decode(pubkey_multibase[1:])
+        # ★★★ [디버깅 추가] 공개키 바이트의 형식과 길이 확인 ★★★
+        print("--- Public Key Debug ---")
+        print(f"Decoded pubkey length: {len(pubkey_bytes)} bytes")
+        print(f"Decoded pubkey (hex): {pubkey_bytes.hex()}")
+        print("------------------------")
     except Exception as e:
         print(f"[FAIL] 서명 검증 실패: 공개키 Base58 디코딩 오류 - {e}")
         return False
@@ -107,13 +113,50 @@ def verify_did_proof(did_doc: dict) -> bool:
     print("서버 digest:", hashed_message.hex())
 
     try:
+        print("--- Final Verification Inputs ---")
+        print("Signature (DER format):", signature.hex())
+        print("Hashed Message:", hashed_message.hex())
+        
+        # 공개키를 압축 형식 바이트로 변환하여 출력
+        final_pubkey_bytes = public_key.public_bytes(
+            encoding=serialization.Encoding.X962, # cryptography 42.0.0 이상에서는 serialization을 import 해야 합니다.
+            format=serialization.PublicFormat.CompressedPoint
+        )
+        print("Public Key (Compressed Bytes):", final_pubkey_bytes.hex())
+        print("---------------------------------")
+        
         # ECDSA 서명은 해시된 메시지를 검증
         public_key.verify(signature, hashed_message, ec.ECDSA(Prehashed(hashes.SHA256())))
         print("[SUCCESS] 서명 검증 성공!")
         return True
+        
     except InvalidSignature:
-        print("[FAIL] 서명 검증 실패: 서명이 일치하지 않음 (Invalid Signature)")
-        return False
+        # ★★★ [디버깅 추가] "High-S" 서명인지 확인하고 재시도 ★★★
+        print("[INFO] 서명 검증 1차 실패. 'High-S' 가변성 문제인지 확인합니다...")
+        try:
+            n = ec.SECP256R1.order # 타원 곡선의 order N
+            # signature는 DER 형식이므로 r, s를 다시 분리해야 합니다.
+            # 하지만 이미 r, s 정수 값을 가지고 있으므로 재사용합니다.
+            
+            if s > n // 2:
+                print("[INFO] 'High-S' 서명이 감지되었습니다. 'Low-S'로 변환하여 재시도합니다.")
+                s_low = n - s
+                low_s_signature = encode_dss_signature(r, s_low)
+                
+                public_key.verify(low_s_signature, hashed_message, ec.ECDSA(Prehashed(hashes.SHA256())))
+                print("[SUCCESS] 'Low-S' 변환 후 서명 검증 성공!")
+                return True
+            else:
+                # s값이 high-s가 아니었다면, 원래 서명이 틀린 것.
+                raise InvalidSignature
+
+        except InvalidSignature:
+            print("[FAIL] 서명 검증 최종 실패: 서명이 일치하지 않음 (Invalid Signature)")
+            return False
+        except Exception as e:
+            print(f"[FAIL] 서명 검증 중 알 수 없는 오류: {e}")
+            return False
+    
     except Exception as e:
         print(f"[FAIL] 서명 검증 중 알 수 없는 오류: {e}")
         return False
