@@ -78,7 +78,8 @@ class TicketOwnership(models.Model):
     class Meta:
         db_table = 'ticket_ownerships'
         indexes = [
-            models.Index(fields=['user'], name='idx_ticket_ownsership_user'),
+            models.Index(fields=['user'], name='idx_ownsership_user'),
+            models.Index(fields=['transfer_ticket'], name='idx_ownsership_transfer'),
         ]
 
     def __str__(self):
@@ -107,7 +108,8 @@ class TicketOwnershipHistory(models.Model):
     class Meta:
         db_table = 'ticket_ownership_historys'
         indexes = [
-            models.Index(fields=['user'], name='idx_ticket_own_history_user'),
+            models.Index(fields=['user'], name='idx_ownership_hist_user'),
+            # models.Index(fields=['transfer_ticket'], name='idx_ownsership_hist_transfer'),
         ]
 
     def __str__(self):
@@ -129,6 +131,9 @@ class Payment(models.Model):
     
     class Meta:
         db_table = 'payments'
+        indexes = [
+            models.Index(fields=['created_at'], name='idx_payment_created_at'),
+        ]
 
     def __str__(self):
         return f'{self.payment_id}'

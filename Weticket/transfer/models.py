@@ -11,7 +11,7 @@ class TransferTicket(models.Model):
         ('expired', 'expired'), # 만료 (거래X지만 공연일 지남)
     ]
     transfer_ticket_id = models.AutoField(primary_key=True, db_column='transfer_ticket_id')
-    nft_ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="transfer_tickets")
+    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="transfer_tickets")
     is_public_transfer = models.BooleanField(default=False)
     transfer_ticket_price = models.PositiveIntegerField()
     created_datetime = models.DateTimeField(auto_now_add=True)
@@ -26,11 +26,11 @@ class TransferTicket(models.Model):
     class Meta:
         db_table = 'transfer_tickets'
         indexes = [
-            models.Index(fields=['nft_ticket'], name='idx_transfer_ticket_nft'),
+            models.Index(fields=['from_user'], name='idx_transfer_from_user'),
         ]
 
     def __str__(self):
-        return f'{self.transfer_ticket_id} - TransferTicket {self.nft_ticket} ({"public" if self.is_public_transfer else "private"}, {self.transfer_status})'
+        return f'{self.transfer_ticket_id} - TransferTicket {self.ticket} ({"public" if self.is_public_transfer else "private"}, {self.transfer_status})'
 
 class TransferTicketUniqueCode(models.Model):
     unique_code_id = models.AutoField(primary_key=True, db_column='unique_code_id')

@@ -177,6 +177,7 @@ class PerformanceSession(models.Model):
         unique_together = (('performance', 'session_datetime'),)
         indexes = [
             models.Index(fields=['performance'], name='idx_sessions_performance'),
+            models.Index(fields=['session_datetime'], name='idx_sessions_session_datetime'),
         ]
 
     def __str__(self):
