@@ -10,16 +10,16 @@ def verify_did_proof(did_doc: dict) -> bool:
     """DID Document의 proof(서명) 필드를 검증합니다."""
     proof = did_doc.get("proof", {})
     # 클라이언트 구현에 따라 proofValue 또는 proof_value 사용 가능
-    proof_value_b64 = proof.get("proofValue") or proof.get("proof_value")
+    proof_value_b58 = proof.get("proofValue") or proof.get("proof_value")
     verification_method_ref = proof.get("verificationMethod") or proof.get("verification_method")
 
-    if not proof_value_b64 or not verification_method_ref:
+    if not proof_value_b58 or not verification_method_ref:
         print("[FAIL] 서명 검증 실패: proof 필드 또는 하위 필드 누락")
         return False
 
     try:
-        # proofValue는 보통 Base64 URL Safe 또는 표준 Base64로 인코딩됨
-        signature = base64.urlsafe_b64decode(proof_value_b64 + '==')
+        # [수정] Base64 디코딩 대신 Base58 디코딩 사용
+        signature = base58.b58decode(proof_value_b58 + '==')
     except Exception as e:
         print(f"[FAIL] 서명 검증 실패: proofValue 디코딩 오류 - {e}")
         return False
@@ -54,14 +54,16 @@ def verify_did_proof(did_doc: dict) -> bool:
     except Exception as e:
         print(f"[FAIL] 서명 검증 실패: EC 공개키 로딩 오류 - {e}")
         return False
-        
-    # 서명 대상이 된 원본 데이터를 재구성
-    # proof 필드를 제외한 DID 문서의 복사본을 만들어 정식 직렬화
-    doc_to_verify = did_doc.copy()
-    del doc_to_verify["proof"]
     
-    # W3C 표준에 따라 JSON-LD 정식화(Canonicalization)가 필요하지만,
-    # 여기서는 간소화된 JSON 직렬화로 서명 대상을 생성
+    # --- [수정] 서명 대상이 된 원본 데이터를 재구성하는 방식 변경 ---
+    doc_to_verify = did_doc.copy()
+
+    # proof 객체는 남겨두되, 그 안의 proofValue만 삭제하여 원본 데이터를 재구성
+    if 'proof' in doc_to_verify and isinstance(doc_to_verify['proof'], dict) and 'proofValue' in doc_to_verify['proof']:
+        doc_to_verify['proof'] = doc_to_verify['proof'].copy()
+        del doc_to_verify['proof']['proofValue']
+    
+    
     message = json.dumps(doc_to_verify, separators=(',', ':'), sort_keys=True).encode('utf-8')
     digest = hashes.Hash(hashes.SHA256())
     digest.update(message)
