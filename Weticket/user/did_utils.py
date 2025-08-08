@@ -38,16 +38,12 @@ def verify_did_proof(did_doc: dict) -> bool:
     raw_signature = raw_signature_from_client
     print(f"[DEBUG] 수신된 서명 길이: {len(raw_signature_from_client)}")
     
-    # 수신된 서명이 64바이트(r+s+v)넘으면, 맨 뒤 (v)를 제거하고 앞 64바이트만 사용
     if len(raw_signature_from_client) == 65:
-        raw_signature = raw_signature_from_client[:64]
-        print("[DEBUG] 65바이트 서명(r+s+v) 감지. 뒤 1바이트 제거 후 64바이트로 처리.")
-        r_bytes = raw_signature[:32]
-        s_bytes = raw_signature[32:]
-        print("r (hex):", r_bytes.hex())
-        print("s (hex):", s_bytes.hex())
-    
-    
+        v = raw_signature_from_client[0]
+        r_bytes = raw_signature_from_client[1:33]
+        s_bytes = raw_signature_from_client[33:65]
+        print(f"[DEBUG] 65바이트 서명(v+r+s) 감지. v: {v}, r (hex): {r_bytes.hex()}, s (hex): {s_bytes.hex()}")
+        raw_signature = r_bytes + s_bytes
     # --- [추가] Raw 서명을 DER 형식으로 변환하는 로직 ---
     try:
         if len(raw_signature) != 64:
@@ -55,8 +51,8 @@ def verify_did_proof(did_doc: dict) -> bool:
             return False
         
         # 64바이트를 32바이트씩 잘라 r과 s 정수 값으로 변환
-        r = int.from_bytes(raw_signature[:32], 'big')
-        s = int.from_bytes(raw_signature[32:], 'big')
+        r = int.from_bytes(r_bytes, 'big')
+        s = int.from_bytes(s_bytes, 'big')
 
         # cryptography 라이브러리가 기대하는 ASN.1 DER 형식으로 변환
         signature = encode_dss_signature(r, s)
