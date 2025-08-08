@@ -73,8 +73,7 @@ def verify_did_proof(did_doc: dict) -> bool:
     print("서버 digest:", hashed_message.hex())
 
     try:
-        # ECDSA 서명은 해시된 메시지를 검증
-        public_key.verify(signature, hashed_message, ec.ECDSA(hashes.SHA256()))
+        public_key.verify(signature, hashed_message, ec.ECDSA(Prehashed(hashes.SHA256())))
         print("[SUCCESS] 서명 검증 성공!")
         return True
     except InvalidSignature:
