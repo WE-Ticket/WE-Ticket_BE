@@ -438,22 +438,21 @@ class TicketCancelView(views.APIView):
         ticket_id = request.data.get('ticket_id')
         cancel_reason = request.data.get('cancel_reason')
         
-        nft_ticket = get_object_or_404(Ticket, ticket_id=ticket_id)
+        user=get_object_or_404(User, user_id=user_id)
+        ticket=get_object_or_404(Ticket, ticket_id=ticket_id)
+        old_ticket_ownership = get_object_or_404(TicketOwnership, ticket=ticket)
         
-        # 티켓 주인이 아니거나, 이미 비활성화된 티켓이면 403 FORBIDDEN
-        if user_id != nft_ticket.user.user_id:
+        # 티켓 주인이 아니면 403 FORBIDDEN
+        if user != old_ticket_ownership.user:
             return Response({"error": "The user is not the ticket owner."}, status=status.HTTP_403_FORBIDDEN)
-        if nft_ticket.is_disabled:
-            return Response({"error": "Ticket is already cancelled or transfered."}, status=status.HTTP_403_FORBIDDEN)
-        
-        # TODO: NFT 티켓 취소, 환불 처리
         
         # DB에 반영
-        nft_ticket.is_disabled = True
-        nft_ticket.cancel_request_datetime = timezone.now()
-        if cancel_reason:
-            nft_ticket.cancel_request_reason = cancel_reason
-        nft_ticket.save()
+        new_ticket_ownership = TicketOwnershipHistory.objects.create(
+            ticket=ticket,
+            user=user,
+            cancel_request_reason=cancel_reason if cancel_reason else None
+        )
+        old_ticket_ownership.delete()
         
         return Response(
             {
