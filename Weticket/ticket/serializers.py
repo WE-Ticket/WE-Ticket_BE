@@ -129,6 +129,9 @@ class TicketCreateSerializer(serializers.Serializer):
             data['user'] = User.objects.get(pk=data['user_id'])
         except User.DoesNotExist:
             raise serializers.ValidationError("Invalid user_id.")
+        
+        if TicketOwnership.objects.filter(user=data['user'], ticket__performance_session=data['performance_session_id']).exists():
+            raise serializers.ValidationError("1인 1티켓만 가능")
 
         return data
 
