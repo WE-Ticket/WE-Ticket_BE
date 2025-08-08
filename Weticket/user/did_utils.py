@@ -8,6 +8,11 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.utils import Prehashed, encode_dss_signature
 from cryptography.hazmat.primitives import serialization
 
+SECP256R1_ORDER = int(
+    "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16
+)
+
+
 def verify_did_proof(did_doc: dict) -> bool:
     """DID Document의 proof(서명) 필드를 검증합니다."""
     proof = did_doc.get("proof", {})
@@ -134,10 +139,7 @@ def verify_did_proof(did_doc: dict) -> bool:
         # ★★★ [디버깅 추가] "High-S" 서명인지 확인하고 재시도 ★★★
         print("[INFO] 서명 검증 1차 실패. 'High-S' 가변성 문제인지 확인합니다...")
         try:
-            n = ec.SECP256R1.order # 타원 곡선의 order N
-            # signature는 DER 형식이므로 r, s를 다시 분리해야 합니다.
-            # 하지만 이미 r, s 정수 값을 가지고 있으므로 재사용합니다.
-            
+            n = SECP256R1_ORDER
             if s > n // 2:
                 print("[INFO] 'High-S' 서명이 감지되었습니다. 'Low-S'로 변환하여 재시도합니다.")
                 s_low = n - s
