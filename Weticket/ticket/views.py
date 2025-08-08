@@ -339,25 +339,8 @@ class OwnedTicketListView(views.APIView):
     def post(self, request, format=None):
         user_id = request.data.get('user_id')
         ticket_status = request.data.get('ticket_status')
-        
-        transfer_subquery = TransferTicket.objects.filter(
-            nft_ticket=OuterRef('pk'),
-            transfer_status__in=['pending', 'in_progress']
-        ).order_by('-created_datetime')
-        
-        owned_ticket_list = Ticket.objects.filter(
-            user__user_id = user_id,
-            is_disabled = False # 현재 소유한 티켓만
-        ).annotate(
-            transfer_ticket_id = Case(
-                When(
-                    Exists(transfer_subquery),
-                    then=Subquery(transfer_subquery.values('transfer_ticket_id')[:1])
-                ),
-                default=Value(None),
-                output_field=IntegerField(null=True)
-            )
-        )
+
+        owned_ticket_list = TicketOwnership.objects.filter(user = user_id)
         
         # 상태 필터
         if ticket_status:

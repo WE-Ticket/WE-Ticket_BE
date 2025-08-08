@@ -165,6 +165,65 @@ class TicketSerializer(serializers.ModelSerializer):
         model = Ticket
         fields = '__all__'
 
+class TicketInfoSerializer(serializers.ModelSerializer):
+    performance_id = serializers.SerializerMethodField()
+    performance_main_image = serializers.SerializerMethodField()
+    performance_title = serializers.SerializerMethodField()
+    performer_name = serializers.SerializerMethodField()
+    session_datetime = serializers.SerializerMethodField()
+    venue_name = serializers.SerializerMethodField()
+    seat_number = serializers.SerializerMethodField()
+    seat_zone = serializers.SerializerMethodField()
+    seat_grade = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = TicketOwnership
+        fields = [
+            'performance_id',
+            'performance_main_image', # 공연 포스터/썸네일
+            'performance_title', # 공연 이름
+            'performer_name', # 공연자 이름
+            'session_datetime', # 공연 일시
+            'venue_name', # 공연장 이름
+            'seat_number', # 좌석 정보 (열, 번호)
+            'seat_zone', # 좌석 정보 (구역)
+            'seat_grade', # 좌석 등급
+        ]
+    
+    def to_representation(self, instance): # 관련 객체들을 미리 조회해서 캐시
+        self._ticket = instance.ticket
+        self._performance = self._ticket.performance_session.performance
+        self._session = self._ticket.performance_session
+        self._seat = self._ticket.seat
+        return super().to_representation(instance)
+    
+    def get_performance_id(self, obj):
+        return self._performance.performance_id
+        
+    def get_performance_main_image(self, obj):
+        return self._performance.main_image if self._performance.main_image else None
+    
+    def get_performance_title(self, obj):
+        return self._performance.title
+
+    def get_performer_name(self, obj):
+        return self._performance.performer.performer_name if self._performance.performer else None
+
+    def get_session_datetime(self, obj):
+        return self._session.session_datetime
+        
+    def get_venue_name(self, obj):
+        return self._performance.venue_name
+    
+    def get_seat_number(self, obj):
+        return self._seat.seat_number
+    
+    def get_seat_zone(self, obj):
+        return self._seat.seat_zone
+            
+    def get_seat_grade(self, obj):
+        return self._seat.seat_pricing.seat_grade
+
 class TicketDetailSerializer(serializers.ModelSerializer):
     performance_id = serializers.SerializerMethodField()
     performance_main_image = serializers.SerializerMethodField()
@@ -254,76 +313,17 @@ class TicketDetailSerializer(serializers.ModelSerializer):
     def get_transfer_history(self, obj):
         return [] #TODO: 블록체인에 기록된 소유권 이력 불러오기
 
-class OwnedTicketListSerializer(serializers.ModelSerializer):
-    performance_id = serializers.SerializerMethodField()
-    performance_main_image = serializers.SerializerMethodField()
-    performance_title = serializers.SerializerMethodField()
-    performer_name = serializers.SerializerMethodField()
-    session_datetime = serializers.SerializerMethodField()
-    venue_name = serializers.SerializerMethodField()
-    seat_number = serializers.SerializerMethodField()
-    seat_zone = serializers.SerializerMethodField()
-    seat_grade = serializers.SerializerMethodField()
-    
-    transfer_ticket_id = serializers.SerializerMethodField()
-    
-    class Meta:
-        model = Ticket
-        fields = [
-            'ticket_id',
-            'performance_id',
-            'performance_main_image', # 공연 포스터/썸네일
-            'performance_title', # 공연 이름
-            'performer_name', # 공연자 이름
-            'session_datetime', # 공연 일시
-            'venue_name', # 공연장 이름
-            'seat_number', # 좌석 정보 (열, 번호)
-            'seat_zone', # 좌석 정보 (구역)
-            'seat_grade', # 좌석 등급
+class OwnedTicketListSerializer(TicketInfoSerializer):
+    class Meta(TicketInfoSerializer.Meta):
+        fields = TicketInfoSerializer.Meta.fields + [
+            'ticket',
+
             'ticket_status', # 상태 (입장 예정 / 양도 중 / 사용 완료 / 만료)
             'complete_datetime', # (사용 완료면) 입장 시각
-            'transfer_ticket_id', # (양도 중이면) 양도 티켓 id
+            
+            'transfer_ticket', # (양도 중이면) 양도 티켓 id
         ]
     
-    def get_performance_id(self, obj):
-        performance = obj.performance_session.performance
-        return performance.performance_id
-        
-    def get_performance_main_image(self, obj):
-        performance = obj.performance_session.performance
-        return performance.main_image if performance.main_image else None
-    
-    def get_performance_title(self, obj):
-        performance = obj.performance_session.performance
-        return performance.title
-
-    def get_performer_name(self, obj):
-        performance = obj.performance_session.performance
-        return performance.performer.performer_name if performance.performer else None
-
-    def get_session_datetime(self, obj):
-        session = obj.performance_session
-        return session.session_datetime
-        
-    def get_venue_name(self, obj):
-        performance = obj.performance_session.performance
-        return performance.venue_name
-    
-    def get_seat_number(self, obj):
-        seat = obj.seat
-        return seat.seat_number
-    
-    def get_seat_zone(self, obj):
-        seat = obj.seat
-        return seat.seat_zone
-            
-    def get_seat_grade(self, obj):
-        seat = obj.seat
-        return seat.seat_pricing.seat_grade
-    
-    def get_transfer_ticket_id(self, obj):
-        return obj.transfer_ticket_id
-
 class PaymentHistorySerializer(serializers.ModelSerializer):
     performance_id = serializers.SerializerMethodField()
     performance_main_image = serializers.SerializerMethodField()
