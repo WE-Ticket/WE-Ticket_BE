@@ -266,6 +266,7 @@ class TicketCreateView(views.APIView):
             ticket_ownership = TicketOwnership.objects.create(
                 ticket=ticket,
                 user=user,
+                payment_type='buy_ticket'
             )
             seat.reservation_status='sold'
             seat.save()
@@ -447,9 +448,10 @@ class TicketCancelView(views.APIView):
             return Response({"error": "The user is not the ticket owner."}, status=status.HTTP_403_FORBIDDEN)
         
         # DB에 반영
-        new_ticket_ownership = TicketOwnershipHistory.objects.create(
+        old_ticket_history = TicketOwnershipHistory.objects.create(
             ticket=ticket,
             user=user,
+            payment_type='cancel_ticket',
             cancel_request_reason=cancel_reason if cancel_reason else None
         )
         old_ticket_ownership.delete()
