@@ -79,6 +79,7 @@ class TicketOwnership(models.Model):
         db_table = 'ticket_ownerships'
         indexes = [
             models.Index(fields=['user'], name='idx_ownsership_user'),
+            models.Index(fields=['ticket'], name='idx_ownsership_ticket'),
             models.Index(fields=['transfer_ticket'], name='idx_ownsership_transfer'),
         ]
 
@@ -109,6 +110,7 @@ class TicketOwnershipHistory(models.Model):
         db_table = 'ticket_ownership_historys'
         indexes = [
             models.Index(fields=['user'], name='idx_ownership_hist_user'),
+            models.Index(fields=['ticket'], name='idx_ownsership_hist_ticket'),
             # models.Index(fields=['transfer_ticket'], name='idx_ownsership_hist_transfer'),
         ]
 
