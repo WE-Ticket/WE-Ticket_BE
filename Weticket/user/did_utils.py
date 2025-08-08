@@ -5,6 +5,7 @@ import json
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
 
 def verify_did_proof(did_doc: dict) -> bool:
     """DID Document의 proof(서명) 필드를 검증합니다."""
