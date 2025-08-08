@@ -409,8 +409,8 @@ class TicketDetailView(views.APIView):
     def post(self, request, format=None):
         ticket_id = request.data.get('ticket_id')
         
-        nft_ticket = get_object_or_404(Ticket, ticket_id=ticket_id)
-        serializer = TicketDetailSerializer(nft_ticket)
+        ticket = get_object_or_404(TicketOwnership, ticket=ticket_id)
+        serializer = TicketDetailSerializer(ticket)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
 
