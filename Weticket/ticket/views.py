@@ -434,16 +434,16 @@ class TicketCancelView(views.APIView):
         )
     )
     def post(self, request, format=None):
-        user_id = int(request.data.get('user_id'))
+        user_id = request.data.get('user_id')
         ticket_id = request.data.get('ticket_id')
         cancel_reason = request.data.get('cancel_reason')
         
         user=get_object_or_404(User, user_id=user_id)
         ticket=get_object_or_404(Ticket, ticket_id=ticket_id)
-        old_ticket_ownership = get_object_or_404(TicketOwnership, ticket=ticket)
+        old_ticket_ownership = get_object_or_404(TicketOwnership, ticket=ticket_id)
         
         # 티켓 주인이 아니면 403 FORBIDDEN
-        if user != old_ticket_ownership.user:
+        if user_id != old_ticket_ownership.user.user_id:
             return Response({"error": "The user is not the ticket owner."}, status=status.HTTP_403_FORBIDDEN)
         
         # DB에 반영
