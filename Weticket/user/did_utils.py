@@ -11,29 +11,36 @@ def verify_did_proof(did_doc: dict) -> bool:
     """DID Document의 proof(서명) 필드를 검증합니다."""
     proof = did_doc.get("proof", {})
     # 클라이언트 구현에 따라 proofValue 또는 proof_value 사용 가능
-    proof_value_b58 = proof.get("proofValue") or proof.get("proof_value")
+    proof_value_multibase = proof.get("proofValue") or proof.get("proof_value")
     verification_method_ref = proof.get("verificationMethod") or proof.get("verification_method")
 
     if not proof_value_b58 or not verification_method_ref:
         print("[FAIL] 서명 검증 실패: proof 필드 또는 하위 필드 누락")
         return False
-
+    
     try:
-        # [수정] Base64 디코딩 대신 Base58 디코딩 사용
+        proof_value_b58 = proof_value_multibase
+        if proof_value_multibase.startswith('z'):
+            proof_value_b58 = proof_value_multibase[1:]
+        print("[DEBUG] 멀티베이스 접두사 'z'를 제거했습니다.")
         raw_signature_from_client = base58.b58decode(proof_value_b58)
     except Exception as e:
         print(f"[FAIL] 서명 검증 실패: proofValue 디코딩 오류 - {e}")
         return False
     
-    # ★★★ [추가] 서명 길이 처리 로직 ★★★
+    # [수정] 서명 길이 처리 로직
     raw_signature = raw_signature_from_client
     print(f"[DEBUG] 수신된 서명 길이: {len(raw_signature_from_client)}")
     
-    # 수신된 서명이 65바이트이면, 맨 앞 1바이트(복구 ID)를 제거하고 뒤 64바이트만 사용
+    # 수신된 서명이 64바이트(r+s+v)넘으면, 맨 뒤 (v)를 제거하고 앞 64바이트만 사용
     if len(raw_signature_from_client) == 65:
-        raw_signature = raw_signature_from_client[1:]
-        print("[DEBUG] 65바이트 서명 감지. 앞 1바이트 제거 후 64바이트로 처리.")
-    # ★★★ 로직 끝 ★★★
+        raw_signature = raw_signature_from_client[:64]
+        print("[DEBUG] 65바이트 서명(r+s+v) 감지. 뒤 1바이트 제거 후 64바이트로 처리.")
+        r_bytes = raw_signature[:32]
+        s_bytes = raw_signature[32:]
+        print("r (hex):", r_bytes.hex())
+        print("s (hex):", s_bytes.hex())
+    
     
     # --- [추가] Raw 서명을 DER 형식으로 변환하는 로직 ---
     try:
