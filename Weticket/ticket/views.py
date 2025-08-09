@@ -317,6 +317,30 @@ class TicketMintCallbackView(views.APIView):
 
         return Response({"status": "success"}, status=status.HTTP_200_OK)
 
+class MyPageView(views.APIView):
+    permission_classes = [IsAuthenticated]
+    """
+    마이페이지 정보 조회
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["user_id"],
+            example={"user_id":1}
+        )
+    )
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        
+        user = get_object_or_404(User, user_id=user_id)
+        
+        serializer = MyPageSerializer(user)
+        data = serializer.data
+        return Response(data, status=status.HTTP_200_OK)
+
 class OwnedTicketListView(views.APIView):
     permission_classes = [IsAuthenticated]
     """

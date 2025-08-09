@@ -394,7 +394,35 @@ class HistoryPaymentInfoSerializer(AbstractPaymentInfoSerializer):
     
     def get_transfer_ticket(self, obj):
         return None
+
+
+class MyPageSerializer(serializers.ModelSerializer):
+    owned_tickets_count = serializers.SerializerMethodField()
+    payment_history_count = serializers.SerializerMethodField()
     
+    class Meta:
+        model = User
+        fields = [
+            'user_id',
+            'profile_image', # 사용자 프로필 사진
+            'full_name', # 사용자명 (DID 기반 실명 또는 닉네임) #XXX: 일단은 DB에 저장된 실명으로
+            'verification_level', # 인증 등급
+            'owned_tickets_count', # 티켓 개수 (보유 이력 개수)
+            'payment_history_count', # 구매 이력 (전체 이력 개수)
+        ]
+    
+    
+    def to_representation(self, instance): # 관련 객체들을 미리 조회해서 캐시
+        ticket_ownerships = TicketOwnership.objects.filter(user = instance.user_id)
+        self._ticket_ownerships_len = len(ticket_ownerships)
+        return super().to_representation(instance)
+    
+    def get_owned_tickets_count(self, obj):
+        return self._ticket_ownerships_len
+        
+    def get_payment_history_count(self, obj):
+        ticket_ownership_historys = TicketOwnershipHistory.objects.filter(user = obj.user_id)
+        return self._ticket_ownerships_len + len(ticket_ownership_historys)
 
 ################## 입장 API 추가 ################## 
 class VerifyEntryByNFCSerializer(serializers.Serializer):

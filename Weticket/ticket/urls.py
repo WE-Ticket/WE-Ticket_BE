@@ -29,6 +29,7 @@ urlpatterns = [
 
    path('cancel/', TicketCancelView.as_view(), name='ticket-cancel'),
 
+   path('my-page/', MyPageView.as_view(), name='my-page'),
    path('my-page/owned-ticket-list/', OwnedTicketListView.as_view(), name='my-owned-ticket-list'),
    path('my-page/payment-history/', PaymentHistoryView.as_view(), name='my-payment-history'),
    
