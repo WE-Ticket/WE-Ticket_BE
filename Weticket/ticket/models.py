@@ -58,7 +58,6 @@ class TicketOwnership(models.Model):
         # ('sell_transfer_ticket', '양도 판매'), # 환불
     ]
     payment_type = models.CharField(max_length=35, choices=PAYMENT_TYPE_CHOICES, default='buy_ticket')
-    transfer_ticket = models.ForeignKey('transfer.TransferTicket', on_delete=models.SET_NULL, null=True, blank=True)
 
     TICKET_STATUS_CHOICES = [
         ('pending', '입장 예정'),
@@ -80,7 +79,6 @@ class TicketOwnership(models.Model):
         indexes = [
             models.Index(fields=['user'], name='idx_ownsership_user'),
             models.Index(fields=['ticket'], name='idx_ownsership_ticket'),
-            models.Index(fields=['transfer_ticket'], name='idx_ownsership_transfer'),
         ]
 
     def __str__(self):
@@ -101,7 +99,6 @@ class TicketOwnershipHistory(models.Model):
         ('sell_transfer_ticket', '양도 판매'), # 환불
     ]
     payment_type = models.CharField(max_length=35, choices=PAYMENT_TYPE_CHOICES, default='cancel_ticket')
-    transfer_ticket = models.ForeignKey('transfer.TransferTicket', on_delete=models.SET_NULL, null=True, blank=True)
     
     cancel_request_reason = models.CharField(max_length=100, null=True, blank=True)
     archived_at = models.DateTimeField(auto_now_add=True)
@@ -111,7 +108,6 @@ class TicketOwnershipHistory(models.Model):
         indexes = [
             models.Index(fields=['user'], name='idx_ownership_hist_user'),
             models.Index(fields=['ticket'], name='idx_ownsership_hist_ticket'),
-            # models.Index(fields=['transfer_ticket'], name='idx_ownsership_hist_transfer'),
         ]
 
     def __str__(self):

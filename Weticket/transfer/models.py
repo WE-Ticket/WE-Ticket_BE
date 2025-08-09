@@ -1,5 +1,5 @@
 from django.db import models
-from ticket.models import Ticket
+from ticket.models import Ticket, TicketOwnership
 from django.core.validators import RegexValidator
 
 class TransferTicket(models.Model):
@@ -12,6 +12,7 @@ class TransferTicket(models.Model):
     ]
     transfer_ticket_id = models.AutoField(primary_key=True, db_column='transfer_ticket_id')
     ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="transfer_tickets")
+    ticket_ownership = models.OneToOneField(TicketOwnership, null=True, blank=True, on_delete=models.SET_NULL, related_name='transfer_ticket')
     
     from_user = models.ForeignKey('user.User', on_delete=models.CASCADE, related_name='from_user')
     to_user = models.ForeignKey('user.User', on_delete=models.CASCADE, related_name='to_user', null=True, blank=True)
