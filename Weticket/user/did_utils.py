@@ -23,7 +23,8 @@ def get_pubkey_from_did_doc (did_doc:dict) -> str:
             print("[FAIL] Get PubKey 실패 : verificationMethod 누락")
             return None
         
-        pubkey_multibase = vm_list.get("publicKeyMultibase")
+        #FIXME 필요시 keyId를 통한 조회로 수정
+        pubkey_multibase = vm_list[0].get("publicKeyMultibase")
         if not pubkey_multibase:
             print("[FAIL] Get Pubkey 실패: publicKeyMultibase 누락")
             return None
