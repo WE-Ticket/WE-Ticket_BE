@@ -479,3 +479,54 @@ class RegisterDIDView(views.APIView):
             "did": did,
             "initial_nonce": nonce
         }, status=201)
+    
+"""
+class DIDAuthEntryView(views.APIView):
+    # DID Auth 통한 입장 승인/거부 API
+    permission_classes = [IsAuthenticated]
+
+    @swagger_auto_schema(
+    )
+    
+    def post(self, request):
+        user_id = request.data.get("user_id")
+        ticket_id = request.data.get("ticket_id")
+        key_attestation = request.data.get("key_attestation")
+        did_auth = request.data.get("did_auth")
+
+        # 입력 값 기본 검증
+        if not all([user_id, key_attestation, did_auth]):
+            return Response({"error": "Missing required fields: user_id, key_attestation, did_auth are required."}, status=400)
+
+        if isinstance(did_auth, str):
+            try:
+                did_auth = json.loads(did_auth)
+            except Exception:
+                return Response({"error": "Invalid did_auth format. Must be a valid JSON."}, status=400)
+
+        did = did_auth.get("did")
+        if not did:
+            return Response({"error": "Missing 'did' field in DID Auth document."}, status=400)
+        
+        # TODO DID 공개키 조회, 공개키 반환
+        
+        # TODO 공개키로 서명 검증
+
+        
+        # DID <-> 티켓 소유권 확인
+        try:
+            user = User.objects.get(pk=user_id, did=did)
+        except User.DoesNotExist:
+            return Response({"error": f"User with id '{user_id}' and DID '{did}' not found."}, status=404)
+        
+        # 아래 try-except 필요 없으면 post 함수 내에서 ticket_id = request.data.get("ticket_id") 줄 삭제
+        try:
+            TicketOwnership.objects.get(ticket__ticket_id=ticket_id,user=user)
+        except TicketOwnership.DoesNotExist:
+            return Response({"error": f"Ticket with id '{ticket_id}' is not owned by user with id '{user_id}'."}, status=404)
+
+        # 티켓 입장 승인/거부 로직
+        return Response({
+            "message": "entry approved",
+        })
+"""

@@ -26,6 +26,7 @@ urlpatterns = [
 
    path("did/register/", RegisterDIDView.as_view()),
    path("token/refresh/", TokenRefreshView.as_view(), name='token-refresh'),
+   #path("did-auth/entry/", DIDAuthEntryView.as_view(), name='did-auth-entry'),
 
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
