@@ -168,7 +168,7 @@ class TicketSerializer(serializers.ModelSerializer):
         model = Ticket
         fields = '__all__'
 
-class TicketInfoSerializer(serializers.ModelSerializer):
+class AbstractTicketInfoSerializer(serializers.ModelSerializer):
     performance_id = serializers.SerializerMethodField()
     performance_main_image = serializers.SerializerMethodField()
     performance_title = serializers.SerializerMethodField()
@@ -180,7 +180,6 @@ class TicketInfoSerializer(serializers.ModelSerializer):
     seat_grade = serializers.SerializerMethodField()
     
     class Meta:
-        model = TicketOwnership
         fields = [
             'performance_id',
             'performance_main_image', # 공연 포스터/썸네일
@@ -192,6 +191,7 @@ class TicketInfoSerializer(serializers.ModelSerializer):
             'seat_zone', # 좌석 정보 (구역)
             'seat_grade', # 좌석 등급
         ]
+        abstract = True
     
     def to_representation(self, instance): # 관련 객체들을 미리 조회해서 캐시
         self._ticket = instance.ticket
@@ -227,12 +227,12 @@ class TicketInfoSerializer(serializers.ModelSerializer):
     def get_seat_grade(self, obj):
         return self._seat.seat_pricing.seat_grade
 
-class TicketFullInfoSerializer(TicketInfoSerializer):
+class AbstractTicketFullInfoSerializer(AbstractTicketInfoSerializer):
     venue_location = serializers.SerializerMethodField()
     seat_price = serializers.SerializerMethodField()
 
-    class Meta(TicketInfoSerializer.Meta):
-        fields = TicketInfoSerializer.Meta.fields + [
+    class Meta(AbstractTicketInfoSerializer.Meta):
+        fields = AbstractTicketInfoSerializer.Meta.fields + [
             'venue_location',
             'seat_price',
         ]
@@ -242,6 +242,15 @@ class TicketFullInfoSerializer(TicketInfoSerializer):
         
     def get_seat_price(self, obj):
         return self._seat.seat_pricing.price
+
+
+class TicketInfoSerializer(AbstractTicketInfoSerializer):
+    class Meta(AbstractTicketInfoSerializer.Meta):
+        model = TicketOwnership
+
+class TicketFullInfoSerializer(AbstractTicketFullInfoSerializer):
+    class Meta(AbstractTicketFullInfoSerializer.Meta):
+        model = TicketOwnership
 
 
 class TicketDetailSerializer(TicketFullInfoSerializer):
