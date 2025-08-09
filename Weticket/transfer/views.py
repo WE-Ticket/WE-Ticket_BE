@@ -278,7 +278,6 @@ class MyTransferableTicketView(views.APIView):
         now = timezone.now()
         ticket_ownerships = TicketOwnership.objects.filter(
             user = user_id,
-            transfer_ticket__isnull=True,
             ticket__performance_session__session_datetime__gte = now
         )
         
@@ -326,7 +325,7 @@ class TransferTicketRegisterView(views.APIView):
         
         try:
             # 양도 등록된 적 있으면 (취소했다 재등록)
-            transfer_ticket = TransferTicket.objects.get(ticket = ticket_id, from_user = ticket_ownership.user)
+            transfer_ticket = TransferTicket.objects.get(ticket_ownership=ticket_ownership)
             transfer_ticket.transfer_status = 'pending' # cancelled → pending
             transfer_ticket.is_public_transfer = is_public_transfer
             transfer_ticket.transfer_ticket_price = transfer_ticket_price
@@ -335,13 +334,13 @@ class TransferTicketRegisterView(views.APIView):
             # 양도 등록된 적 없으면
             transfer_ticket = TransferTicket.objects.create(
                 ticket = ticket,
+                ticket_ownership = ticket_ownership,
                 from_user = ticket_ownership.user,
                 is_public_transfer = is_public_transfer,
                 transfer_ticket_price = transfer_ticket_price
             )
         
         # 티켓 상태도 변경
-        ticket_ownership.transfer_ticket = transfer_ticket
         ticket_ownership.ticket_status = 'transferring'
         ticket_ownership.save()
         
@@ -392,8 +391,7 @@ class TransferTicketCancelView(views.APIView):
         transfer_ticket.save()
         
         # 티켓 상태도 변경
-        ticket_onwership = get_object_or_404(TicketOwnership, transfer_ticket=transfer_ticket)
-        ticket_onwership.transfer_ticket = None
+        ticket_onwership = transfer_ticket.ticket_onwership
         ticket_onwership.ticket_status = 'pending'
         ticket_onwership.save()
         
@@ -483,9 +481,8 @@ class TransferTicketProcessView(views.APIView):
         
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
         ticket = transfer_ticket.ticket
-        
-        old_ticket_ownership = get_object_or_404(TicketOwnership, transfer_ticket=transfer_ticket_id)
-        seller = old_ticket_ownership.user
+        seller = transfer_ticket.from_user
+        old_ticket_ownership = transfer_ticket.ticket_ownership
         
         buyer = get_object_or_404(User, user_id=buyer_user_id)
     
@@ -503,16 +500,15 @@ class TransferTicketProcessView(views.APIView):
             ticket=ticket,
             user=seller,
             payment_type='sell_transfer_ticket',
-            transfer_ticket=transfer_ticket
+            payment = old_ticket_ownership.payment
         )
-        old_ticket_ownership.delete()
+        old_ticket_ownership.delete() # transfer_ticket.ticket_ownership = null (SET_NULL)
         
         # 새 티켓 소유권 생성
         new_ticket_ownership = TicketOwnership.objects.create(
             ticket=ticket,
             user=buyer,
-            payment_type='buy_transfer_ticket',
-            transfer_ticket=transfer_ticket
+            payment_type='buy_transfer_ticket'
         )
     
         # 양도 완료

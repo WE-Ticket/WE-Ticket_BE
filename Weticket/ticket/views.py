@@ -452,6 +452,7 @@ class TicketCancelView(views.APIView):
             ticket=ticket,
             user=user,
             payment_type='cancel_ticket',
+            payment = old_ticket_ownership.payment,
             cancel_request_reason=cancel_reason if cancel_reason else None
         )
         old_ticket_ownership.delete()
