@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .serializers import *
 from .models import *
+from ticket.models import TicketOwnership, TicketOwnershipHistory
 from user.models import User, UserVerificationAttempt
 from django.utils import timezone
 from django.db.models import Exists, OuterRef, F
@@ -64,9 +65,9 @@ class TransferTicketList(views.APIView):
         queryset = TransferTicket.objects.filter(
             is_public_transfer=True,
             transfer_status='pending',
-            nft_ticket__performance_session__session_datetime__gte= after_7days_from_today
+            ticket__performance_session__session_datetime__gte= after_7days_from_today
         ).annotate(
-            performance_id=F('nft_ticket__performance_session__performance')
+            performance_id=F('ticket__performance_session__performance')
         )
         
         if performance_id:
@@ -240,14 +241,14 @@ class MyRegisteredTransferTicketView(views.APIView):
         
         now = timezone.now()
         transfer_tickets = TransferTicket.objects.filter(
-            nft_ticket__user = user_id
+            ticket__user = user_id
         )
         
         # 기간 입력된 경우 추가 필터링
         if start_date:
-            transfer_tickets = transfer_tickets.filter(nft_ticket__performance_session__session_datetime__gte=parse_date(start_date))
+            transfer_tickets = transfer_tickets.filter(ticket__performance_session__session_datetime__gte=parse_date(start_date))
         if end_date:
-            transfer_tickets = transfer_tickets.filter(nft_ticket__performance_session__session_datetime__lte=parse_date(end_date))
+            transfer_tickets = transfer_tickets.filter(ticket__performance_session__session_datetime__lte=parse_date(end_date))
         
         serializer = MyRegisteredTransferTicketSerializer(transfer_tickets, many=True)
         return Response(serializer.data)
@@ -275,19 +276,18 @@ class MyTransferableTicketView(views.APIView):
         end_date = request.data.get('end_date')
         
         now = timezone.now()
-        tickets = Ticket.objects.filter(
+        ticket_ownerships = TicketOwnership.objects.filter(
             user = user_id,
-            transfer_tickets__isnull=True,
-            performance_session__session_datetime__gte = now
+            ticket__performance_session__session_datetime__gte = now
         )
         
         # 기간 입력된 경우 추가 필터링
         if start_date:
-            tickets = tickets.filter(performance_session__session_datetime__gte=parse_date(start_date))
+            ticket_ownerships = ticket_ownerships.filter(ticket__performance_session__session_datetime__gte=parse_date(start_date))
         if end_date:
-            tickets = tickets.filter(performance_session__session_datetime__lte=parse_date(end_date))
+            ticket_ownerships = ticket_ownerships.filter(ticket__performance_session__session_datetime__lte=parse_date(end_date))
         
-        serializer = MyTransferableTicketSerializer(tickets, many=True)
+        serializer = MyTransferableTicketSerializer(ticket_ownerships, many=True)
 
         return Response(serializer.data)
 
@@ -316,39 +316,44 @@ class TransferTicketRegisterView(views.APIView):
         ticket_id = request.data.get('ticket_id')
         is_public_transfer = request.data.get('is_public_transfer')
         transfer_ticket_price = request.data.get('transfer_ticket_price')
+    
+        ticket_ownership = get_object_or_404(TicketOwnership, ticket=ticket_id)
+        ticket = ticket_ownership.ticket
         
-        nft_ticket = get_object_or_404(Ticket, ticket_id=ticket_id)
         if not transfer_ticket_price: # 양도 가격 입력X면 정가로 세팅
-            transfer_ticket_price = nft_ticket.seat.seat_pricing.price
+            transfer_ticket_price = ticket.seat.seat_pricing.price
         
-        if TransferTicket.objects.filter(nft_ticket = ticket_id).exists(): # 양도 등록된 적이 있으면 (취소했다 재등록)
-            transfer_ticket = TransferTicket.objects.get(nft_ticket = ticket_id)
-            if transfer_ticket.transfer_status == 'cancelled':
-                transfer_ticket.transfer_status = 'pending'
-                transfer_ticket.is_public_transfer = is_public_transfer
-                transfer_ticket.transfer_ticket_price = transfer_ticket_price
-                transfer_ticket.save()
-        else: # 양도 등록된 적 없으면
+        try:
+            # 양도 등록된 적 있으면 (취소했다 재등록)
+            transfer_ticket = TransferTicket.objects.get(ticket_ownership=ticket_ownership)
+            transfer_ticket.transfer_status = 'pending' # cancelled → pending
+            transfer_ticket.is_public_transfer = is_public_transfer
+            transfer_ticket.transfer_ticket_price = transfer_ticket_price
+            transfer_ticket.save()
+        except TransferTicket.DoesNotExist:
+            # 양도 등록된 적 없으면
             transfer_ticket = TransferTicket.objects.create(
-                nft_ticket = nft_ticket,
+                ticket = ticket,
+                ticket_ownership = ticket_ownership,
+                from_user = ticket_ownership.user,
                 is_public_transfer = is_public_transfer,
                 transfer_ticket_price = transfer_ticket_price
             )
-            transfer_ticket.save()
         
         # 티켓 상태도 변경
-        nft_ticket.ticket_status = 'transferring'
-        nft_ticket.save()
-        
-        serializer = TransferTicketRegisterSerializer(transfer_ticket)
-        data = serializer.data
+        ticket_ownership.ticket_status = 'transferring'
+        ticket_ownership.save()
         
         # 비공개 거래면 고유번호 발급
-        if not data["is_public_transfer"]:
-            new_unique_code_data = generate_unique_code(data["transfer_ticket_id"])
-            data["unique_code"] = new_unique_code_data.temp_unique_code
-            data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
+        if not is_public_transfer:
+            new_unique_code_data = generate_unique_code(transfer_ticket.transfer_ticket_id)
         
+        serializer = TransferTicketRegisterSerializer(transfer_ticket, context={
+            'unique_code': new_unique_code_data.temp_unique_code if not is_public_transfer else None,
+            'unique_code_created_datetime': new_unique_code_data.created_datetime if not is_public_transfer else None
+            })
+        data = serializer.data
+    
         return Response(data, status=status.HTTP_201_CREATED)
 
 
@@ -385,9 +390,10 @@ class TransferTicketCancelView(views.APIView):
         transfer_ticket.transfer_status = 'cancelled'
         transfer_ticket.save()
         
-        nft_ticket = transfer_ticket.nft_ticket
-        nft_ticket.ticket_status = 'pending'
-        nft_ticket.save()
+        # 티켓 상태도 변경
+        ticket_onwership = transfer_ticket.ticket_onwership
+        ticket_onwership.ticket_status = 'pending'
+        ticket_onwership.save()
         
         return Response(
             {
@@ -431,16 +437,11 @@ class TransferTicketTogglePublicView(views.APIView):
         transfer_ticket.is_public_transfer = not transfer_ticket.is_public_transfer
         transfer_ticket.save()
         
-        serializer = TransferTicketRegisterSerializer(transfer_ticket)
-        data = serializer.data
-        
-        # 공개 -> 비공개면 고유번호 발급
-        if not data["is_public_transfer"]:
-            new_unique_code_data = generate_unique_code(data["transfer_ticket_id"])
-            data["unique_code"] = new_unique_code_data.temp_unique_code
-            data["unique_code_created_datetime"] = new_unique_code_data.created_datetime
-        
-        # 비공개 -> 공개면 고유번호 비활성화
+        is_public_transfer = transfer_ticket.is_public_transfer
+        # 공개 → 비공개면 고유번호 발급
+        if not is_public_transfer:
+            new_unique_code_data = generate_unique_code(transfer_ticket_id)
+        # 비공개 → 공개면 고유번호 비활성화
         else:
             old_unique_code_data = TransferTicketUniqueCode.objects.filter(
                 transfer_ticket=transfer_ticket_id
@@ -449,7 +450,14 @@ class TransferTicketTogglePublicView(views.APIView):
                 old_unique_code_data.is_replaced_by_new_code = True
                 old_unique_code_data.save()
         
+        serializer = TransferTicketRegisterSerializer(transfer_ticket, context={
+            'unique_code': new_unique_code_data.temp_unique_code if not is_public_transfer else None,
+            'unique_code_created_datetime': new_unique_code_data.created_datetime if not is_public_transfer else None
+            })
+        data = serializer.data
+        
         return Response(data, status=status.HTTP_200_OK)
+
 
 class TransferTicketProcessView(views.APIView):
     permission_classes = [IsAuthenticated]
@@ -472,54 +480,42 @@ class TransferTicketProcessView(views.APIView):
         buyer_user_id = request.data.get('buyer_user_id')
         
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
-        old_nft_ticket = transfer_ticket.nft_ticket
-        seller = old_nft_ticket.user
+        ticket = transfer_ticket.ticket
+        seller = transfer_ticket.from_user
+        old_ticket_ownership = transfer_ticket.ticket_ownership
+        
         buyer = get_object_or_404(User, user_id=buyer_user_id)
-        session = old_nft_ticket.performance_session
     
         # 데이터는 있으나 양도 불가능한 경우 403_FORBIDDEN 반환
         if transfer_ticket.transfer_status != "pending":
             return Response({"error": f"양도 상태 - {transfer_ticket.transfer_status}"}, status=status.HTTP_403_FORBIDDEN)
         if seller == buyer:
             return Response({"error": "구매자(양수자)는 판매자(양도자)와 달라야 함"}, status=status.HTTP_403_FORBIDDEN)
-        if Ticket.objects.filter(user=buyer, performance_session=session).exists():
+        if TicketOwnership.objects.filter(user=buyer, ticket__performance_session=ticket.performance_session).exists():
             return Response({"error": "1인 1티켓만 가능"}, status=status.HTTP_403_FORBIDDEN)
         
-        # NFT 양도 시도 (트랜잭션 해시 받음)
-        try:
-            token_id = old_nft_ticket.nft_token_id
-            from_did = seller.did
-            to_did = buyer.did
-            to_address = os.getenv("TO_ADDRESS")
-            tx_hash = transfer_ticket_process(token_id, from_did, to_did, to_address)
-            # print(f"블록체인 함수 완료 - tx_hash: {tx_hash}")
-            
-            # DB 업데이트: 기존 티켓 비활성화
-            old_nft_ticket.is_disabled = True
-            old_nft_ticket.save()
-            # print("DB 업데이트: 기존 티켓 비활성화")
-            
-            # DB 업데이트: 새 티켓 추가
-            new_nft_ticket = Ticket.objects.create(
-                user=buyer,
-                performance_session=old_nft_ticket.performance_session,
-                seat=old_nft_ticket.seat,
-                # payment=새 데이터,
-                transaction_hash=tx_hash,
-                nft_token_id=token_id,
-                nft_status='minted'
-            )
-            new_nft_ticket.save()
-            # print("DB 업데이트: 새 티켓 추가")
-            
-            # DB 업데이트: 양도 완료
-            transfer_ticket.transfer_status = 'completed'
-            transfer_ticket.finished_datetime = timezone.now()
-            transfer_ticket.save()
-            # print("DB 업데이트: 양도 완료")
-        except Exception as e:
-            print(f"NFT 양도 실패: {e}")
-            return Response({"error": "NFT 양도 실패"}, status=status.HTTP_400_BAD_REQUEST)
+        # DB 업데이트
+        # 기존 티켓 소유권 비활성화
+        old_ticket_history = TicketOwnershipHistory.objects.create(
+            ticket=ticket,
+            user=seller,
+            payment_type='sell_transfer_ticket',
+            payment = old_ticket_ownership.payment
+        )
+        old_ticket_ownership.delete() # transfer_ticket.ticket_ownership = null (SET_NULL)
+        
+        # 새 티켓 소유권 생성
+        new_ticket_ownership = TicketOwnership.objects.create(
+            ticket=ticket,
+            user=buyer,
+            payment_type='buy_transfer_ticket'
+        )
+    
+        # 양도 완료
+        transfer_ticket.to_user = buyer
+        transfer_ticket.transfer_status = 'completed'
+        transfer_ticket.finished_datetime = timezone.now()
+        transfer_ticket.save()
         
         serializer = TransferTicketProcessSerializer(transfer_ticket)
         data = serializer.data
