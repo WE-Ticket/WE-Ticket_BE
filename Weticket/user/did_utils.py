@@ -12,6 +12,28 @@ SECP256R1_ORDER = int(
     "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16
 )
 
+def get_pubkey_from_did_doc (did_doc:dict) -> str:
+    """DID Document로부터 public key를 얻는 함수"""
+
+    try:
+        proof = did_doc.get("proof", {})
+        vm_list = proof.get("verificationMethod", [])
+
+        if not vm_list:
+            print("[FAIL] Get PubKey 실패 : verificationMethod 누락")
+            return None
+        
+        pubkey_multibase = vm_list.get("publicKeyMultibase")
+        if not pubkey_multibase:
+            print("[FAIL] Get Pubkey 실패: publicKeyMultibase 누락")
+            return None
+        
+        return pubkey_multibase
+    except Exception as e:
+        raise e
+
+    
+    
 
 def verify_did_proof(did_doc: dict) -> bool:
     """DID Document의 proof(서명) 필드를 검증합니다."""
@@ -159,7 +181,7 @@ def verify_did_proof(did_doc: dict) -> bool:
         print(f"[FAIL] 서명 검증 중 알 수 없는 오류: {e}")
         return False
     
-def verify_did_auth_proof(did_auth: dict, pubkey_raw ) -> bool:
+def verify_did_auth_proof(did_auth : dict, pubkey_raw : str ) -> bool:
     """DID Auth의 proof(서명) 필드를 검증합니다."""
     proof = did_auth.get("proof", {})
     proof_value_multibase = proof.get("proofValue")
