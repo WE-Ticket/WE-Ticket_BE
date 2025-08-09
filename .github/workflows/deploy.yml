@@ -1,5 +1,5 @@
 name: Deploy to EC2
-# 0805 env vars 수정 후 배포 시도
+# 0809 env vars 수정 후 배포 시도
 on:
   push:
     branches:

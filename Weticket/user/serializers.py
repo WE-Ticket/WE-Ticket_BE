@@ -82,33 +82,6 @@ class AgencyUserSerializer(serializers.ModelSerializer):
         model = AgencyUser
         fields = '__all__'
 """
-class MyPageSerializer(serializers.ModelSerializer):
-    owned_tickets_count = serializers.SerializerMethodField()
-    payment_history_count = serializers.SerializerMethodField()
-    
-    class Meta:
-        model = User
-        fields = [
-            'user_id',
-            'profile_image', # 사용자 프로필 사진
-            'full_name', # 사용자명 (DID 기반 실명 또는 닉네임) #XXX: 일단은 DB에 저장된 실명으로
-            'verification_level', # 인증 등급
-            'owned_tickets_count', # 티켓 개수 (보유 이력 개수)
-            'payment_history_count', # 구매 이력 (전체 이력 개수)
-        ]
-    
-    def get_owned_tickets_count(self, obj):
-        owned_ticket_list = Ticket.objects.filter(
-            user__user_id = obj.user_id,
-            is_disabled = False # 현재 소유한 티켓만
-        )
-        return len(owned_ticket_list)
-        
-    def get_payment_history_count(self, obj):
-        payment_history = Payment.objects.filter(
-            user__user_id = obj.user_id
-        )
-        return len(payment_history)
     
 class DIDAuthSerializer(serializers.Serializer):
     did = serializers.CharField()
