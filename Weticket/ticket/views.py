@@ -375,22 +375,31 @@ class PaymentHistoryView(views.APIView):
         start_date = request.data.get('start_date')
         end_date = request.data.get('end_date')
         
-        payment_history = Ticket.objects.filter(
-            user__user_id = user_id
-        )
+        payment_list = TicketOwnership.objects.filter(user = user_id)
+        payment_list_history = TicketOwnershipHistory.objects.filter(user = user_id)
+        
         # 타입 필터
         if payment_type:
-            payment_history = payment_history.filter(payment__type=payment_type)
+            payment_list = payment_list.filter(payment_type=payment_type)
+            payment_list_history = payment_list_history.filter(payment_type=payment_type)
         
         # 기간 필터
         if start_date:
-            payment_history = payment_history.filter(payment__created_at__gte=parse_date(start_date))
+            payment_list = payment_list.filter(payment__created_at__gte=parse_date(start_date))
+            payment_list_history = payment_list_history.filter(payment__created_at__gte=parse_date(start_date))
         if end_date:
-            payment_history = payment_history.filter(payment__created_at__lte=parse_date(end_date))
+            payment_list = payment_list.filter(payment__created_at__lte=parse_date(end_date))
+            payment_list_history = payment_list_history.filter(payment__created_at__lte=parse_date(end_date))
         
-        serializer = PaymentHistorySerializer(payment_history, many=True)
+        serializer = PaymentInfoSerializer(payment_list, many=True)
         data = serializer.data
-        return Response(data, status=status.HTTP_200_OK)
+        
+        serializer_history = HistoryPaymentInfoSerializer(payment_list_history, many=True)
+        data_history = serializer_history.data
+        
+        print("len(data): ", len(data))
+        print("len(data_history): ", len(data_history))
+        return Response(data + data_history, status=status.HTTP_200_OK)
 
 
 class TicketDetailView(views.APIView):
