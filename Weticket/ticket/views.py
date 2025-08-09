@@ -397,8 +397,6 @@ class PaymentHistoryView(views.APIView):
         serializer_history = HistoryPaymentInfoSerializer(payment_list_history, many=True)
         data_history = serializer_history.data
         
-        print("len(data): ", len(data))
-        print("len(data_history): ", len(data_history))
         return Response(data + data_history, status=status.HTTP_200_OK)
 
 
