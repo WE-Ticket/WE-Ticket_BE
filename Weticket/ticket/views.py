@@ -682,3 +682,69 @@ class VerifyGateStartView(views.APIView):
             }, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+from .utils import generate_nonce
+class EntryNonceView(views.APIView):
+    permission_classes = [IsAuthenticated]
+    """
+    입장 요청 시 nonce 발행 API
+    """
+
+    @swagger_auto_schema(
+        operation_summary="입장 요청 - nonce 발행",
+        operation_description="user_id, ticket_id, gate_id를 받아 유효성을 확인 후 nonce를 발행합니다.",
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER, description="사용자 ID"),
+                "ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER, description="티켓 ID"),
+                "gate_id": openapi.Schema(type=openapi.TYPE_STRING, description="게이트 ID")
+            },
+            required=["user_id", "ticket_id", "gate_id"],
+            example={"user_id": 1, "ticket_id": 1, "gate_id": "C"}
+        ),
+        responses={
+            200: openapi.Response(
+                description="Nonce 발행 성공",
+                examples={
+                    "application/json": {
+                        "nonce": "a1b2c3d4e5f6g7h8i9j0"
+                    }
+                }
+            ),
+            400: openapi.Response(
+                description="잘못된 요청",
+                examples={
+                    "application/json": {
+                        "error": "유효하지 않은 입력값입니다."
+                    }
+                }
+            )
+        }
+    )
+    def post(self, request):
+        user_id = request.data.get('user_id')
+        ticket_id = request.data.get('ticket_id')
+        gate_id = request.data.get('gate_id')
+
+        # 필수값 검증
+        if not user_id or not ticket_id or not gate_id:
+            return Response({"error": "user_id, ticket_id, gate_id가 모두 필요합니다."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            User.objects.get(user_id=user_id)
+        except User.DoesNotExist:
+            return Response({"error": "존재하지 않는 사용자입니다."}, status=status.HTTP_404_NOT_FOUND)
+        
+        try:
+            ticket = Ticket.objects.get(ticket_id=ticket_id)
+        except Ticket.DoesNotExist:
+            return Response({"error": "존재하지 않는 티켓입니다."}, status=status.HTTP_404_NOT_FOUND)
+        
+        try:
+            TicketOwnership.objects.get(ticket=ticket,user__user_id=user_id)
+        except TicketOwnership.DoesNotExist:
+            return Response({"error": "해당 티켓에 대한 티켓 소유권이 없습니다."}, status=status.HTTP_403_FORBIDDEN)
+        return Response({
+            "nonce": generate_nonce()
+        }, status=status.HTTP_200_OK)

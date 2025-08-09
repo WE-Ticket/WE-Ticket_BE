@@ -349,6 +349,9 @@ def update_verification_level(user_id) -> str:
 from .blockchain_did import register_did_to_besu
 from .did_utils import verify_did_proof
 
+from .blockchain_did import register_did_to_besu
+from .did_utils import verify_did_proof
+
 class RegisterDIDView(views.APIView):
     permission_classes = [IsAuthenticated]
     @swagger_auto_schema(
