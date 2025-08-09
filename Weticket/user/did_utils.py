@@ -185,9 +185,10 @@ def verify_did_auth_proof(did_auth : dict, pubkey_raw : str ) -> bool:
     """DID Auth의 proof(서명) 필드를 검증합니다."""
     proof = did_auth.get("proof", {})
     proof_value_multibase = proof.get("proofValue")
-    verification_method_ref = proof.get("verificationMethod")
+    # did_auth의 vm은 str (예) "did:weticket:~~?versionId=1#weticket_key_1~~"
+    verification_method = proof.get("verificationMethod")
 
-    if not proof_value_multibase or not verification_method_ref:
+    if not proof_value_multibase or not verification_method:
         print("[FAIL] 서명 검증 실패: proof 필드 또는 하위 필드 누락")
         return False
     
@@ -225,21 +226,11 @@ def verify_did_auth_proof(did_auth : dict, pubkey_raw : str ) -> bool:
     except Exception as e:
         print(f"[FAIL] 서명 검증 실패: Raw 서명을 DER로 변환 중 오류 - {e}")
         return False
-
-    vm_list = did_auth.get("verificationMethod", [])
-    vm_to_verify = None
-    vm_id_fragment = verification_method_ref.split("#")[-1]
-
-    for vm in vm_list:
-        if vm.get("id") == vm_id_fragment:
-            vm_to_verify = vm
-            break
     
-    if not vm_to_verify:
-        print(f"[FAIL] 서명 검증 실패: verificationMethod '{vm_id_fragment}'를 찾을 수 없음")
-        return False
+    # keyId = verification_method.split("#")[-1]
     
     # FIXME public_key 조회 어떻게 되는지에 따라 수정 필요
+    # 위에서 얻은 key_id를 파싱해서 써야 할 수도 있음
     pubkey_multibase = pubkey_raw
     if not pubkey_multibase:
         print("[FAIL] 서명 검증 실패: publicKey 조회 실패")
@@ -310,7 +301,6 @@ def verify_did_auth_proof(did_auth : dict, pubkey_raw : str ) -> bool:
                 print("[SUCCESS] 'Low-S' 변환 후 서명 검증 성공!")
                 return True
             else:
-                # s값이 high-s가 아니었다면, 원래 서명이 틀린 것.
                 raise InvalidSignature
 
         except InvalidSignature:
