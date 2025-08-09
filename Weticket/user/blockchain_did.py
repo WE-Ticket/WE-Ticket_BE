@@ -96,3 +96,22 @@ def register_did_to_besu(did_doc: dict):
     except Exception as e:
         print(f"[Blockchain] 등록 실패: {e}")
         return False, None
+
+def get_did_doc_from_besu(did : str) :
+        """did로 Besu에서 DID Document를 조회"""
+
+        try :
+            doc_and_status = contract.functions.getDidDoc(did).call()
+            print(f"[DEBUG] 블록체인 getDidDOc 반환 값 확인 : {doc_and_status}")
+
+            if not doc_and_status :
+                print(f"[Blockchain] Besu에서 Did Doc 호출 실패: getDidDoc 반환 값 null") 
+                return False, None
+
+            doc = doc_and_status.get("diddoc", {})
+            print(f"[DEBUG] 블록체인 DID Doc 확인 : {doc}")
+            return True, doc
+        
+        except Exception as e:
+            print(f"[Blockchain] Besu에서 DID Doc 호출 실패: {e}")
+            return False, None

@@ -40,6 +40,9 @@ urlpatterns = [
    path('manual/info/', ManualVerifyInfoView.as_view(), name='manual_verify_info'),
    path('manual/check/', ManualVerifyCheckView.as_view(), name='manual_verify_check'),
    path('gate-entry-start/', VerifyGateStartView.as_view()), # 입장 (CX 방법): 게이트 모니터 웹 트리거
+
+   # 입장 (did auth 기반)
+   path('entry-nonce/', EntryNonceView.as_view(), name='entry-nonce'),
    
     # Swagger UI 경로 추가
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),

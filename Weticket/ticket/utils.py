@@ -1,4 +1,5 @@
 import re
+import uuid
 
 def parse_seat_number(seat_number):
     """
@@ -12,3 +13,6 @@ def parse_seat_number(seat_number):
         col = int(match.group(2))
         return row, col
     return None, None
+
+def generate_nonce():
+    return uuid.uuid4().hex
