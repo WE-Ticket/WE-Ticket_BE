@@ -3,6 +3,7 @@ from web3 import Web3, Account
 import json
 import os
 from dotenv import load_dotenv
+from web3.exceptions import ContractLogicError
 
 load_dotenv()
 
@@ -97,21 +98,49 @@ def register_did_to_besu(did_doc: dict):
         print(f"[Blockchain] 등록 실패: {e}")
         return False, None
 
-def get_did_doc_from_besu(did : str) :
-        """did로 Besu에서 DID Document를 조회"""
+def get_did_doc_from_besu(did: str):
+    """did로 Besu에서 DID Document 조회"""
+    try:
+        # 필요 시 'from'을 명시 (권한망/permissioning 환경에서 call 거절 방지)
+        call_opts = {
+            # 'from': w3.eth.default_account,  # 필요하면 지정
+            # 'gas': 10_000_000,               # eth_call에서 가스 추정 실패 회피용
+        }
 
-        try :
-            doc_and_status = contract.functions.getDidDoc(did).call()
-            print(f"[DEBUG] 블록체인 getDidDOc 반환 값 확인 : {doc_and_status}")
+        result = contract.functions.getDidDoc(did).call(call_opts, block_identifier='latest')
+        print(f"[DEBUG] raw result: {result!r}")
 
-            if not doc_and_status :
-                print(f"[Blockchain] Besu에서 Did Doc 호출 실패: getDidDoc 반환 값 null") 
+        if result is None:
+            print("[Blockchain] getDidDoc 반환 값 None")
+            return False, None
+
+        # struct -> tuple 로 반환됨. 순서대로 언패킹
+        if isinstance(result, (list, tuple)):
+            if len(result) == 0:
+                print("[Blockchain] getDidDoc 빈 결과")
                 return False, None
 
-            doc = doc_and_status.get("diddoc", {})
-            print(f"[DEBUG] 블록체인 DID Doc 확인 : {doc}")
-            return True, doc
-        
-        except Exception as e:
-            print(f"[Blockchain] Besu에서 DID Doc 호출 실패: {e}")
-            return False, None
+            diddoc = result[0] 
+            # status = result[1] if len(result) > 1 else None
+            print(f"[DEBUG] DID Doc: {diddoc}")
+            return True, diddoc
+
+        # 혹시 단일 문자열만 반환한다면
+        if isinstance(result, str):
+            return True, result
+
+        print(f"[Blockchain] 예상치 못한 반환 타입: {type(result)}")
+        return False, None
+
+    except ContractLogicError as e:
+        # Solidity revert reason 추적
+        print(f"[Blockchain] 컨트랙트 로직 리버트: {e}")
+        return False, None
+    except ValueError as e:
+        # Besu가 반환한 RPC 에러 포맷 파싱
+        msg = getattr(e, "args", [None])[0]
+        print(f"[Blockchain] RPC/eth_call 오류: {msg}")
+        return False, None
+    except Exception as e:
+        print(f"[Blockchain] 기타 예외: {e}")
+        return False, None
