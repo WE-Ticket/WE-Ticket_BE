@@ -183,6 +183,7 @@ def verify_did_proof(did_doc: dict) -> bool:
 
 def verify_did_auth_proof(did_auth : dict, pubkey_raw : str ) -> bool:
     """DID Auth의 proof(서명) 필드를 검증합니다."""
+    # FIXME nonce는 did_auth에서 파싱해서 쓰는 건지, 아니면 백엔드에서 발급해줬던거 기억했다 써야 하는건지
     proof = did_auth.get("proof", {})
     proof_value_multibase = proof.get("proofValue")
     # did_auth의 vm은 str (예) "did:weticket:~~?versionId=1#weticket_key_1~~"
