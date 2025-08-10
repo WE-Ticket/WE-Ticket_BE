@@ -56,6 +56,16 @@ def register_did_to_besu(did_doc: dict):
         # DID Document 전체를 하나의 튜플로 구성
         # [주의!] 이 순서는 스마트 컨트랙트의 struct 멤버 순서와 정확히 일치해야 합니다.
         # 에러 로그의 시그니처를 기반으로 순서를 맞춥니다.
+
+        # null이라도 추가하기
+        services_for_contract = []
+        for svc in did_doc.get("services", []):
+            services_for_contract.append((
+                svc.get("id", ""),
+                svc.get("serviceType", svc.get("type", "")),
+                svc.get("serviceEndpoint", []),  
+            ))
+
         did_doc_tuple = (
             did_doc.get("@context", []),              # string[]
             did_doc.get("id", ""),                     # string
@@ -65,12 +75,12 @@ def register_did_to_besu(did_doc: dict):
             did_doc.get("versionId", ""),             # string
             did_doc.get("deactivated", False),         # bool
             vm_list_for_contract,                      # VerificationMethod[]
-            did_doc.get("authentication", []),         # string[]
             did_doc.get("assertionMethod", []),        # string[]
-            [], # keyAgreement (예시)                 # string[]
-            [], # capabilityInvocation (예시)         # string[]
-            [], # capabilityDelegation (예시)         # string[]
-            []  # proof (서버가 등록하므로 비워둠)     # Proof[]
+            did_doc.get("authentication", []),         # string[]
+            [], # keyAgreement                          # string[]
+            [], # capabilityInvocation                # string[]
+            [], # capabilityDelegation                 # string[]
+            services_for_contract,                      # ServiceLibrary.Service[] services;
         )
         
         # --- 2. 튜플을 인자로 하여 트랜잭션 생성 ---
