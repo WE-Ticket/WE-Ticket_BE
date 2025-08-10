@@ -181,6 +181,7 @@ def verify_did_proof(did_doc: dict) -> bool:
         print(f"[FAIL] 서명 검증 중 알 수 없는 오류: {e}")
         return False
 
+
 def verify_did_auth_proof(did_auth : dict, pubkey_raw : str ) -> bool:
     """DID Auth의 proof(서명) 필드를 검증합니다."""
     # FIXME nonce는 did_auth에서 파싱해서 쓰는 건지, 아니면 백엔드에서 발급해줬던거 기억했다 써야 하는건지
