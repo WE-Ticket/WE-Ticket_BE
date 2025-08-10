@@ -80,7 +80,7 @@ def register_did_to_besu(did_doc: dict):
             )
             vm_list_for_contract.append(vm_tuple)
         
-        print("[DEBUG] vm list for contract : ${vm_list_for_contract}")
+        print(f"[DEBUG] vm list for contract : {vm_list_for_contract}")
 
         # DID Document 전체를 하나의 튜플로 구성
         # [주의!] 이 순서는 스마트 컨트랙트의 struct 멤버 순서와 정확히 일치해야 합니다.
@@ -112,7 +112,7 @@ def register_did_to_besu(did_doc: dict):
             services_for_contract,                      # ServiceLibrary.Service[] services;
         )
 
-        print("[DEBUG] did doc tuple : ${did_doc_tuple}")
+        print(f"[DEBUG] did doc tuple : {did_doc_tuple}")
         
         # 디버깅용 사전 revert 여부 확인
         fn = contract.functions.registDidDoc(did_doc_tuple)
