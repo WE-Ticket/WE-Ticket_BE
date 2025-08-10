@@ -83,23 +83,48 @@ def register_did_to_besu(did_doc: dict):
             services_for_contract,                      # ServiceLibrary.Service[] services;
         )
         
+        # 디버깅용 사전 revert 여부 확인
+        fn = contract.functions.registDidDoc(did_doc_tuple)
+        try:
+            gas_est = fn.estimate_gas({'from': SERVER_ACCOUNT_ADDRESS})
+            print("[estimateGas]", gas_est)
+        except ValueError as e:
+            print("[estimateGas revert]", e.args[0] if e.args else e); return False, None
+        try:
+            fn.call({'from': SERVER_ACCOUNT_ADDRESS})
+        except ValueError as e:
+            print("[eth_call revert]", e.args[0] if e.args else e); return False, None
+        
+        gas_limit = int(gas_est * 1.2)
+        
         # --- 2. 튜플을 인자로 하여 트랜잭션 생성 ---
         
         nonce = w3.eth.get_transaction_count(SERVER_ACCOUNT_ADDRESS)
-        
+    
         # 더 이상 JSON 문자열이 아닌, 준비된 튜플을 전달합니다.
         txn = contract.functions.registDidDoc(did_doc_tuple).build_transaction({
             'from': SERVER_ACCOUNT_ADDRESS,
             'nonce': nonce,
-            'gas': 500000,
-            'gasPrice': w3.to_wei('10', 'gwei'),
+            'gas': gas_limit,
+            'maxFeePerGas': w3.to_wei('20', 'gwei'),
+            'maxPriorityFeePerGas': w3.to_wei('1', 'gwei'),
+            'chainId': w3.eth.chain_id,
         })
+
+        # txn = contract.functions.registDidDoc(did_doc_tuple).build_transaction({
+        #     'from': SERVER_ACCOUNT_ADDRESS,
+        #     'nonce': nonce,
+        #     'gas': 500000,
+        #     'gasPrice': w3.to_wei('10', 'gwei'),
+        # })
 
         signed_txn = w3.eth.account.sign_transaction(txn, private_key=SERVER_PRIVATE_KEY)
         tx_hash = w3.eth.send_raw_transaction(signed_txn.raw_transaction)
 
         receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
         print("[REG] mined on chain:", w3.eth.chain_id, "block:", receipt.blockNumber)
+        print(f"[estimateGas] {gas_est}, using gas limit: {gas_limit}")
+        
         if receipt.status == 1:
             print(f"[Blockchain] 트랜잭션 성공. Block: {receipt.blockNumber}")
             initial_nonce = 0 
