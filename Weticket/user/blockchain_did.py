@@ -3,7 +3,7 @@ from web3 import Web3, Account
 import json
 import os
 from dotenv import load_dotenv
-from web3.exceptions import ContractLogicError
+from web3.exceptions import ContractLogicError, BadFunctionCallOutput, ABIFunctionNotFound
 
 load_dotenv()
 
@@ -98,49 +98,67 @@ def register_did_to_besu(did_doc: dict):
         print(f"[Blockchain] 등록 실패: {e}")
         return False, None
 
-def get_did_doc_from_besu(did: str):
-    """did로 Besu에서 DID Document 조회"""
+# 블록체인 디버그용 함수
+def debug_contract_env(w3, contract):
+    print("=== DEBUG CONTRACT ENV ===")
     try:
-        # 필요 시 'from'을 명시 (권한망/permissioning 환경에서 call 거절 방지)
-        call_opts = {
-            # 'from': w3.eth.default_account,  # 필요하면 지정
-            # 'gas': 10_000_000,               # eth_call에서 가스 추정 실패 회피용
-        }
+        print("RPC:", getattr(w3.provider, 'endpoint_uri', 'n/a'))
+        print("Chain ID:", w3.eth.chain_id)
+        print("eth_syncing:", w3.eth.syncing)
+        print("Latest block:", w3.eth.block_number)
+    except Exception as e:
+        print("RPC check error:", e)
 
+    try:
+        code = w3.eth.get_code(contract.address)
+        print("Contract address:", contract.address)
+        print("Bytecode length:", 0 if code in (None, b"") else len(code))
+        if code in (None, b""):
+            print(">>> 배포 안 됨 혹은 다른 네트워크에 연결됨")
+    except Exception as e:
+        print("get_code error:", e)
+
+    try:
+        funcs = [
+            f"{f['name']}({','.join(i['type'] for i in f.get('inputs',[]))})"
+            for f in contract.abi if f.get('type')=='function'
+        ]
+        print("ABI functions:", funcs)
+        print("getDidDoc exists? ",
+              any(f.get('type')=='function' and f.get('name')=='getDidDoc' for f in contract.abi))
+    except Exception as e:
+        print("ABI inspect error:", e)
+
+def get_did_doc_from_besu(did: str):
+    try:
+        call_opts = {'from': SERVER_ACCOUNT_ADDRESS} 
         result = contract.functions.getDidDoc(did).call(call_opts, block_identifier='latest')
-        print(f"[DEBUG] raw result: {result!r}")
+        print("[DEBUG] raw result:", repr(result))
 
-        if result is None:
-            print("[Blockchain] getDidDoc 반환 값 None")
-            return False, None
-
-        # struct -> tuple 로 반환됨. 순서대로 언패킹
-        if isinstance(result, (list, tuple)):
-            if len(result) == 0:
-                print("[Blockchain] getDidDoc 빈 결과")
-                return False, None
-
-            diddoc = result[0] 
-            # status = result[1] if len(result) > 1 else None
-            print(f"[DEBUG] DID Doc: {diddoc}")
-            return True, diddoc
-
-        # 혹시 단일 문자열만 반환한다면
+        if isinstance(result, (list, tuple)) and len(result) > 0:
+            return True, result[0]
         if isinstance(result, str):
             return True, result
 
-        print(f"[Blockchain] 예상치 못한 반환 타입: {type(result)}")
+        print("[Blockchain] 예상치 못한 타입:", type(result))
         return False, None
 
+    except ABIFunctionNotFound as e:
+        print("[ABI] getDidDoc이 ABI에 없습니다:", e)
+        debug_contract_env(w3, contract)
+        return False, None
+    except BadFunctionCallOutput as e:
+        print("[BadFunctionCallOutput] 주소/네트워크/코드 불일치 가능성 큼:", e)
+        debug_contract_env(w3, contract)
+        return False, None
     except ContractLogicError as e:
-        # Solidity revert reason 추적
-        print(f"[Blockchain] 컨트랙트 로직 리버트: {e}")
+        print("[Revert] ContractLogicError:", e)
         return False, None
     except ValueError as e:
-        # Besu가 반환한 RPC 에러 포맷 파싱
-        msg = getattr(e, "args", [None])[0]
-        print(f"[Blockchain] RPC/eth_call 오류: {msg}")
+        print("[RPC ValueError]", e.args[0] if e.args else e)
+        debug_contract_env(w3, contract)
         return False, None
     except Exception as e:
-        print(f"[Blockchain] 기타 예외: {e}")
+        print("[기타 예외]", e)
+        debug_contract_env(w3, contract)
         return False, None
