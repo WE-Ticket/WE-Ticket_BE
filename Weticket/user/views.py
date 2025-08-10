@@ -324,7 +324,7 @@ def update_verification_level(user_id) -> str:
     return next_level
 
 from .blockchain_did import register_did_to_besu
-from .did_utils import get_pubkey_from_did_doc, verify_did_auth_proof, verify_did_proof
+from .did_utils import did_doc_tuple_to_dict, get_pubkey_from_did_doc, verify_did_auth_proof, verify_did_proof
 
 class RegisterDIDView(views.APIView):
     permission_classes = [IsAuthenticated]
@@ -507,15 +507,17 @@ class DIDAuthEntryView(views.APIView):
         
         # DID 공개키 조회, 공개키 반환
         try:
-            success, did_doc = get_did_doc_from_besu(did)
+            success, did_doc_raw = get_did_doc_from_besu(did)
+            print(f"[DEBUG] DID Doc from Besu : {did_doc_raw}")
         except Exception as e:
             print("[FAIL] get_did_doc_from_besu failed")
             return Response({"error": "Failed to resolve DID document."}, status=500)
         
-        if not success or not did_doc:
+        if not success or not did_doc_raw:
             return Response({"error": "DID document not found or resolution failed."},status=404)
 
         try:
+            did_doc = did_doc_tuple_to_dict(did_doc_raw)
             public_key = get_pubkey_from_did_doc(did_doc)
         except Exception as e:
             print("[FAIL] get_pubkey_from_did_doc failed")

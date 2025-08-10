@@ -12,24 +12,58 @@ SECP256R1_ORDER = int(
     "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16
 )
 
+def did_doc_tuple_to_dict(did_doc_tuple):
+    """Besu에서 did doc을 튜플로 반환 -> dic으로 가공"""
+    return {
+        "@context": did_doc_tuple[0],
+        "id": did_doc_tuple[1],
+        "controller": did_doc_tuple[2],
+        "created": did_doc_tuple[3],
+        "updated": did_doc_tuple[4],
+        "versionId": did_doc_tuple[5],
+        "deactivated": did_doc_tuple[6],
+        "verificationMethod": [
+            {
+                "id": vm[0],
+                "keyType": vm[1],
+                "controller": vm[2],
+                "publicKeyMultibase": vm[3],
+                "authType": vm[4],
+            }
+            for vm in did_doc_tuple[7]
+        ],
+        "assertionMethod": did_doc_tuple[8],
+        "authentication": did_doc_tuple[9],
+        "keyAgreement": did_doc_tuple[10],
+        "capabilityInvocation": did_doc_tuple[11],
+        "capabilityDelegation": did_doc_tuple[12],
+        "services": [
+            {
+                "id": svc[0],
+                "serviceType": svc[1],
+                "serviceEndpoint": svc[2],
+            }
+            for svc in did_doc_tuple[13]
+        ],
+    }
+
 def get_pubkey_from_did_doc (did_doc:dict) -> str:
     """DID Document로부터 public key를 얻는 함수"""
 
     try:
-        proof = did_doc.get("proof", {})
-        vm_list = proof.get("verificationMethod", [])
+        vm_list = did_doc.get("verificationMethod", [])
 
         if not vm_list:
             print("[FAIL] Get PubKey 실패 : verificationMethod 누락")
             return None
             
-        #FIXME 필요시 keyId를 통한 조회로 수정
         pubkey_multibase = vm_list[0].get("publicKeyMultibase")
         
         if not pubkey_multibase:
             print("[FAIL] Get Pubkey 실패: publicKeyMultibase 누락")
             return None
         
+        print(f"[DEBUG] pubkey 파싱 성공 : {pubkey_multibase}")
         return pubkey_multibase
     except Exception as e:
         raise e

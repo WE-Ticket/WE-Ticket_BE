@@ -202,7 +202,7 @@ def get_did_doc_from_besu(did: str):
     try:
         call_opts = {'from': SERVER_ACCOUNT_ADDRESS} 
         result = contract.functions.getDidDoc(did).call(call_opts, block_identifier='latest')
-        print("[DEBUG] raw result:", repr(result))
+        print("[DEBUG] get did doc raw result:", repr(result))
 
         if isinstance(result, (list, tuple)) and len(result) > 0:
             return True, result[0]
