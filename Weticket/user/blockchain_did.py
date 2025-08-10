@@ -34,6 +34,9 @@ VM_TYPE_MAP = {
 }
 
 def register_did_to_besu(did_doc: dict):
+    print("[REG] RPC:", getattr(w3.provider, 'endpoint_uri', 'n/a'))
+    print("[REG] Chain ID:", w3.eth.chain_id)
+    print("[REG] Using address:", contract.address)
     try:
         # --- 1. 스마트 컨트랙트의 구조체 형식에 맞게 Python 튜플 생성 ---
         
@@ -86,6 +89,7 @@ def register_did_to_besu(did_doc: dict):
         tx_hash = w3.eth.send_raw_transaction(signed_txn.raw_transaction)
 
         receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
+        print("[REG] mined on chain:", w3.eth.chain_id, "block:", receipt.blockNumber)
         if receipt.status == 1:
             print(f"[Blockchain] 트랜잭션 성공. Block: {receipt.blockNumber}")
             initial_nonce = 0 
