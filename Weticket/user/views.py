@@ -8,7 +8,7 @@ from drf_yasg import openapi
 from .models import *
 from django.shortcuts import get_object_or_404
 from datetime import datetime
-from .blockchain_did import register_did_to_besu
+from .blockchain_did import get_did_doc_from_besu, register_did_to_besu
 import uuid
 import base64
 import json
@@ -324,7 +324,7 @@ def update_verification_level(user_id) -> str:
     return next_level
 
 from .blockchain_did import register_did_to_besu
-from .did_utils import verify_did_proof
+from .did_utils import get_pubkey_from_did_doc, verify_did_auth_proof, verify_did_proof
 
 class RegisterDIDView(views.APIView):
     permission_classes = [IsAuthenticated]
@@ -477,7 +477,7 @@ class RegisterDIDView(views.APIView):
             "initial_nonce": nonce
         }, status=201)
     
-"""
+
 class DIDAuthEntryView(views.APIView):
     # DID Auth 통한 입장 승인/거부 API
     permission_classes = [IsAuthenticated]
@@ -492,8 +492,8 @@ class DIDAuthEntryView(views.APIView):
         did_auth = request.data.get("did_auth")
 
         # 입력 값 기본 검증
-        if not all([user_id, key_attestation, did_auth]):
-            return Response({"error": "Missing required fields: user_id, key_attestation, did_auth are required."}, status=400)
+        if not all([user_id, ticket_id, key_attestation, did_auth]):
+            return Response({"error": "Missing required fields: user_id, ticket_id, key_attestation, did_auth are required."}, status=400)
 
         if isinstance(did_auth, str):
             try:
@@ -505,10 +505,32 @@ class DIDAuthEntryView(views.APIView):
         if not did:
             return Response({"error": "Missing 'did' field in DID Auth document."}, status=400)
         
-        # TODO DID 공개키 조회, 공개키 반환
+        # DID 공개키 조회, 공개키 반환
+        try:
+            success, did_doc = get_did_doc_from_besu(did)
+        except Exception as e:
+            print("[FAIL] get_did_doc_from_besu failed")
+            return Response({"error": "Failed to resolve DID document."}, status=500)
         
-        # TODO 공개키로 서명 검증
+        if not success or not did_doc:
+            return Response({"error": "DID document not found or resolution failed."},status=404)
 
+        try:
+            public_key = get_pubkey_from_did_doc(did_doc)
+        except Exception as e:
+            print("[FAIL] get_pubkey_from_did_doc failed")
+            return Response({"error": "Failed to extract public key from DID document."},status=422)
+        if not public_key:
+            return Response({"error": "Public key not present in DID document."}, status=422)
+        
+        # 공개키로 서명 검증
+        try:
+            verified = verify_did_auth_proof(did_auth, public_key)
+        except Exception:
+            print("[FAIL] verify_did_auth_proof raised")
+            return Response({"error": "Verification process failed."}, status=500)
+        if not verified:
+            return Response({"error": "DID authentication failed: invalid signature/proof."}, status=401)
         
         # DID <-> 티켓 소유권 확인
         try:
@@ -526,4 +548,3 @@ class DIDAuthEntryView(views.APIView):
         return Response({
             "message": "entry approved",
         })
-"""
