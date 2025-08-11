@@ -33,7 +33,9 @@ jobs:
           username: ubuntu
           key: ${{ secrets.KEY }}
           script: |
-            echo "${{ secrets.ENV_VARS }}" > /home/ubuntu/srv/ubuntu/Weticket/.env
+            cat << 'EOF' > /home/ubuntu/srv/ubuntu/Weticket/.env
+            ${{ secrets.ENV_VARS }}
+            EOF
 
       # SSH 키를 통해 소스 코드를 EC2 인스턴스(서버)로 복사
       - name: copy source via ssh key
