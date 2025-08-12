@@ -416,8 +416,8 @@ class RegisterDIDView(views.APIView):
             return Response({"error": f"User with id '{user_id}' not found."}, status=404)
         
         # 이 사용자가 이미 다른 DID를 발급받았는지 확인
-        if user.did:
-            return Response({"error": "This user account already has a registered DID."}, status=409)
+        #if user.did:
+        #    return Response({"error": "This user account already has a registered DID."}, status=409)
 
         # CI 값 존재 여부 등 기타 조건 확인
         if not user.processed_ci:
