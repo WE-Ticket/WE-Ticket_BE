@@ -113,7 +113,53 @@ class LoginView(views.APIView):
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+class DeleteAccountView(views.APIView):
+    permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "password": openapi.Schema(type=openapi.TYPE_STRING, description="현재 비밀번호")
+            },
+            required=["password"],
+            example={
+                "password": "현재비밀번호"
+            }
+        ),
+        responses={
+            200: openapi.Response(description="회원 탈퇴 완료"),
+            400: openapi.Response(description="잘못된 요청"),
+            403: openapi.Response(description="비밀번호 불일치 또는 이미 탈퇴한 계정"),
+        }
+    )
+    def delete(self, request):
+        user = request.user
+        password = request.data.get("password")
+
+        if not password:
+            return Response(
+                {"error": "비밀번호를 입력해주세요."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not user.check_password(password):
+            return Response(
+                {"error": "비밀번호가 올바르지 않습니다."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if user.is_deleted:
+            return Response(
+                {"error": "이미 탈퇴된 계정입니다."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        user.is_deleted = True
+        user.deleted_at = timezone.now()
+        user.save()
+
+        return Response({"message": "회원 탈퇴 완료"}, status=status.HTTP_200_OK)
 class IdentityVerificationLevelView(views.APIView):
     permission_classes = [IsAuthenticated]
     """

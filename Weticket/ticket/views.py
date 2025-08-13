@@ -22,6 +22,7 @@ import base64
 import json
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
+from django.db import transaction
 
 load_dotenv()
 # Create your views here.
@@ -205,7 +206,17 @@ class TicketCreateView(views.APIView):
         performance_id = session.performance.performance_id
         session_id = session.performance_session_id
         seat_number = seat.seat_number
+        seat_id = seat.seat_id
+        auth_level = user.verification_level
+        public_key = "TEMP_PUBLIC_KEY"
+        auth_timestamp_ts = int(user.last_verification_datetime.timestamp()) if user.last_verification_datetime else 0
 
+        # 트랜잭션 없이 먼저 상태 확인
+        if seat.reservation_status != 'available':
+            return Response({
+                "error": "해당 좌석은 이미 예약되었거나 판매되었습니다."
+            }, status=status.HTTP_409_CONFLICT)
+        
         try:
             row, col = parse_seat_number(seat_number)
         except Exception as e:
@@ -229,71 +240,83 @@ class TicketCreateView(views.APIView):
                 "error": "공연 일시 정보 오류",
                 "details": str(e)
             }, status=status.HTTP_400_BAD_REQUEST)
+        
+        
+        try :
+            with transaction.atomic():
+                # select_for_update()로 해당 좌석 레코드에 쓰기 잠금 설정
+                # 이 트랜잭션이 끝날 때까지 다른 요청은 이 좌석에 접근을 대기
+                seat = Seat.objects.select_for_update().get(seat_id=seat_id)
+                if seat.reservation_status != 'available':
+                    return Response({
+                        "error": "해당 좌석은 이미 예약되었거나 판매되었습니다."
+                    }, status=status.HTTP_409_CONFLICT)
+                seat.reservation_status = 'reserved'
+                seat.save() 
 
-        auth_level = user.verification_level
-        public_key = "TEMP_PUBLIC_KEY"
-        auth_timestamp_ts = int(user.last_verification_datetime.timestamp()) if user.last_verification_datetime else 0
+            try:
+                tx_hash, token_id = mint_ticket(
+                    did,
+                    performance_id,
+                    session_id,
+                    seat_number,
+                    price,
+                    datetime_ts,
+                    auth_level,
+                    public_key,
+                    auth_timestamp_ts,
+                )
+            except Exception as e:
+                # 민팅 실패 시 트랜잭션이 롤백되어 좌석 점유가 자동으로 해제
+                import traceback
+                error_message = traceback.format_exc()
+                error_lines = error_message.splitlines()
+                return Response({
+                    "error": "NFT 발행 실패",
+                    "details": error_lines
+                }, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            tx_hash, token_id = mint_ticket(
-                did,
-                performance_id,
-                session_id,
-                seat_number,
-                price,
-                datetime_ts,
-                auth_level,
-                public_key,
-                auth_timestamp_ts,
-            )
+            try:
+                ticket = Ticket.objects.create(
+                    performance_session=session,
+                    seat=seat,
+                    transaction_hash=tx_hash,
+                    nft_token_id=token_id,
+                    nft_status='issued'
+                )
+                ticket_ownership = TicketOwnership.objects.create(
+                    ticket=ticket,
+                    user=user,
+                    payment_type='buy_ticket'
+                )
+                seat.reservation_status='sold'
+                seat.save()
+            except Exception as e:
+                return Response({
+                    "error": "티켓 DB 저장 실패",
+                    "details": str(e)
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         except Exception as e:
-            import traceback
-            error_message = traceback.format_exc()
-            error_lines = error_message.splitlines()
-            return Response({
-                "error": "NFT 발행 실패",
-                "details": error_lines
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            ticket = Ticket.objects.create(
-                performance_session=session,
-                seat=seat,
-                transaction_hash=tx_hash,
-                nft_token_id=token_id,
-                nft_status='issued'
-            )
-            ticket_ownership = TicketOwnership.objects.create(
-                ticket=ticket,
-                user=user,
-                payment_type='buy_ticket'
-            )
-            seat.reservation_status='sold'
-            seat.save()
-        except Exception as e:
-            return Response({
-                "error": "티켓 DB 저장 실패",
-                "details": str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({"error": "티켓 발행 중 오류가 발생했습니다.", "details": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({
-            "ticket_id": ticket.ticket_id,
-            "nft_status": ticket.nft_status,
-            "transaction_hash": ticket.transaction_hash,
-            "nft_token_id": ticket.nft_token_id,
-            "performance_title": session.performance.title,
-            "performer_name": session.performance.performer.performer_name,
-            "session_datetime": session.session_datetime.strftime("%Y-%m-%d %H:%M:%S"),
-            "venue_name": session.performance.venue_name,
-            "seat_zone": seat.seat_zone,
-            "seat_row": row,
-            "seat_column": col,
-            "seat_grade": seat.seat_pricing.seat_grade,
-            "contract_address": os.getenv("NFT_CONTRACT_ADDRESS"),
-            "blockchain_network": "sepolia",
-            "issued_at": localtime(timezone.now()).strftime("%Y-%m-%d %H:%M:%S"),
-            "verification_level": user.verification_level
-        }, status=status.HTTP_201_CREATED)
+                "ticket_id": ticket.ticket_id,
+                "nft_status": ticket.nft_status,
+                "transaction_hash": ticket.transaction_hash,
+                "nft_token_id": ticket.nft_token_id,
+                "performance_title": session.performance.title,
+                "performer_name": session.performance.performer.performer_name,
+                "session_datetime": session.session_datetime.strftime("%Y-%m-%d %H:%M:%S"),
+                "venue_name": session.performance.venue_name,
+                "seat_zone": seat.seat_zone,
+                "seat_row": row,
+                "seat_column": col,
+                "seat_grade": seat.seat_pricing.seat_grade,
+                "contract_address": os.getenv("NFT_CONTRACT_ADDRESS"),
+                "blockchain_network": "sepolia",
+                "issued_at": localtime(timezone.now()).strftime("%Y-%m-%d %H:%M:%S"),
+                "verification_level": user.verification_level
+            }, status=status.HTTP_201_CREATED)    
 class TicketMintCallbackView(views.APIView):
     """
     블록체인에서 티켓 발행 완료 후 tokenId, tx hash, DID를 콜백으로 전달받는 API

@@ -3,6 +3,7 @@ from web3 import Web3
 import json
 from dataclasses import dataclass
 from dotenv import load_dotenv
+import threading
 load_dotenv()
 # 환경 변수에서 값 가져오기
 SEPOLIA_URL = os.getenv("SEPOLIA_URL")
@@ -41,6 +42,21 @@ class TicketInfo:
     currentOwnerDID: str
     authLevel: str
 
+
+nonce_lock = threading.Lock()
+current_nonce = None
+
+
+def get_next_nonce(w3, account_address):
+    global current_nonce
+    with nonce_lock:
+        if current_nonce is None:
+            current_nonce = w3.eth.get_transaction_count(account_address, "pending")
+        else:
+            current_nonce += 1
+        return current_nonce
+
+
 def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts, auth_level, public_key, auth_timestamp_ts):
     """
     NFT 티켓 minting 함수
@@ -49,7 +65,7 @@ def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts
     :return: 트랜잭션 해시 (str)
     """
     try:
-        nonce = w3.eth.get_transaction_count(account.address)
+        nonce = get_next_nonce(w3, account.address)
         txn = contract.functions.mintTicket(
             did, performance_id, session_id, seat_number,
             price, datetime_ts, auth_level,
@@ -92,8 +108,10 @@ def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts
     except Exception as e:
         import traceback
         error_message = traceback.format_exc()
+        global current_nonce
+        with nonce_lock:
+            current_nonce = None
         print("=== mint_ticket ERROR ===")
-
         raise Exception(f"Transaction failed")
 
 

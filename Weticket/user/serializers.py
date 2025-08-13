@@ -60,7 +60,9 @@ class LoginSerializer(serializers.Serializer):
 
         if not check_password(data['password'], user.password):
             raise serializers.ValidationError("비밀번호가 일치하지 않습니다.")
-
+        
+        if user.is_deleted:
+            raise serializers.ValidationError("탈퇴한 계정입니다.", code="forbidden")
         self.user = user
         return data
 

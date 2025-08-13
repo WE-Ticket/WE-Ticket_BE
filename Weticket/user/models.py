@@ -69,6 +69,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     wallet_address = models.CharField(max_length=42, blank=True, null=True)
 
     created_at = models.DateTimeField(default=timezone.now)
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
     objects = UserManager()
     USERNAME_FIELD = 'login_id'
     REQUIRED_FIELDS = []
@@ -77,6 +79,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def id(self):
         return self.user_id
+
+    def soft_delete(self):
+        self.is_deleted = True
+        self.deleted_at = timezone.now()
+        self.save()
     
     class Meta:
         db_table = 'users'
