@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'drf_yasg',  # Swagger 문서화
     'drf_spectacular',  # OpenAPI 문서화
     'rest_framework_simplejwt',  # JWT 인증
+    'corsheaders', # CORS 정책
 
     # 만든 앱 추가 
     'performance.apps.PerformanceConfig', 
@@ -68,6 +69,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'corsheaders.middleware.CorsMiddleware', # CORS 정책
 ]
 
 ROOT_URLCONF = 'weticket.urls'
@@ -177,3 +179,10 @@ SWAGGER_SETTINGS = {
 AUTH_USER_MODEL = 'user.User'
 
 CI_SECRET_KEY = os.environ.get('CI_SECRET_KEY', '')
+
+# (PG사 연결 테스트용) Localhost 라이브 서버
+CORS_ORIGIN_WHITELIST = [
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+    "http://127.0.0.1:8000"
+]
