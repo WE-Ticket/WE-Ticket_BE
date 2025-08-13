@@ -792,3 +792,91 @@ class EntryNonceView(views.APIView):
         return Response({
             "nonce": generate_nonce()
         }, status=status.HTTP_200_OK)
+
+################## 결제 PG사 연결 #######################
+from dataclasses import dataclass, asdict
+import portone_server_sdk as portone
+
+@dataclass
+class Item:
+    id: str
+    name: str
+    price: int
+    currency: portone.common.Currency
+
+@dataclass
+class Payment:
+    status: str
+
+item = Item("shoes", "신발", 1000, "KRW")
+items = {"shoes": item}
+portone_client = portone.PaymentClient(secret=os.environ["V2_API_SECRET"])
+
+class PayView(views.APIView):
+    def get(self, request):
+        data = asdict(item) # 예시 {'id': 'shoes', 'name': '신발', 'price': 1000, 'currency': 'KRW'}
+        return Response(data, status=status.HTTP_200_OK)
+
+class PayComView(views.APIView):
+    def post(self, request):
+        if "paymentId" not in request.data:
+            return Response({"message": "올바르지 않은 요청입니다."}, status=status.HTTP_400_BAD_REQUEST)
+        payment_id = request.data.get("paymentId")
+        payment = sync_payment(payment_id)
+        if payment is None:
+            return Response({"message": "결제 동기화에 실패했습니다."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        data = asdict(payment)
+        return Response(data, status=status.HTTP_200_OK)
+
+class PayHookView(views.APIView):
+    def post(self, request):
+        try:
+            webhook = portone.webhook.verify(
+                os.environ["V2_WEBHOOK_SECRET"],
+                request.get_data(as_text=True),
+                request.headers,
+            )
+        except portone.webhook.WebhookVerificationError:
+            return Response({"message": "실패: Bad Request"}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(webhook, dict) and isinstance(webhook.data, portone.webhook.WebhookTransactionData):
+            sync_payment(webhook.data.payment_id)
+        return Response({"message": "성공"}, status=status.HTTP_200_OK)
+
+payment_store = {}
+
+def sync_payment(payment_id):
+    if payment_id not in payment_store:
+        payment_store[payment_id] = Payment("PENDING")
+    payment = payment_store[payment_id]
+    try:
+        actual_payment = portone_client.get_payment(payment_id=payment_id)
+    except portone.payment.GetPaymentError:
+        return None
+    
+    if isinstance(actual_payment, portone.payment.PaidPayment):
+        if not verify_payment(actual_payment):
+            print("NOT verify_payment") # test (추후 삭제?)
+            return None
+        if payment.status == "PAID":
+            return payment
+        payment.status = "PAID"
+        print("결제 성공\nactual_payment: ", actual_payment) # test (추후 삭제?)
+    else:
+        return None
+    return payment
+
+def verify_payment(payment):
+    # if payment.channel.type != "LIVE": # 테스트 연결이라 TEST
+    #     return False
+    if payment.custom_data is None:
+        return False
+    custom_data = json.loads(payment.custom_data)
+    if "item" not in custom_data or custom_data["item"] not in items:
+        return False
+    item = items[custom_data["item"]]
+    return (
+      payment.order_name == item.name
+      and payment.amount.total == item.price
+      and payment.currency == item.currency
+    )
