@@ -20,6 +20,7 @@ urlpatterns = [
    path('signup/', SignUpView.as_view(), name='signup'),
    path('login/', LoginView.as_view(), name='login'),
    path('check-login-id/', CheckLoginIdDuplicateView.as_view(), name='check-login-id'),
+   path('account/delete/', DeleteAccountView.as_view(), name='delete-account'),
       
    path('identity-verification-level/', IdentityVerificationLevelView.as_view(), name='identity-verification-level'),
    path('identity-verification-record/', IdentityVerificationRecordView.as_view(), name='identity-verification-record'),
