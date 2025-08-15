@@ -67,7 +67,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     profile_image = models.URLField(blank=True, null=True)
     wallet_address = models.CharField(max_length=42, blank=True, null=True)
-
+    current_session_id = models.CharField(max_length=255, null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)

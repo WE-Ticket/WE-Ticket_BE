@@ -19,6 +19,7 @@ app_name = 'user'
 urlpatterns = [
    path('signup/', SignUpView.as_view(), name='signup'),
    path('login/', LoginView.as_view(), name='login'),
+   path("logout/", LogoutView.as_view(), name="logout"),
    path('check-login-id/', CheckLoginIdDuplicateView.as_view(), name='check-login-id'),
    path('account/delete/', DeleteAccountView.as_view(), name='delete-account'),
       
@@ -26,7 +27,7 @@ urlpatterns = [
    path('identity-verification-record/', IdentityVerificationRecordView.as_view(), name='identity-verification-record'),
 
    path("did/register/", RegisterDIDView.as_view()),
-   path("token/refresh/", TokenRefreshView.as_view(), name='token-refresh'),
+   path("token/refresh/", SingleSessionTokenRefreshView.as_view(), name='token-refresh'),
    path("did-auth/entry/", DIDAuthEntryView.as_view(), name='did-auth-entry'),
 
     # Swagger UI 경로 추가

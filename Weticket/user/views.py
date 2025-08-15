@@ -2,6 +2,8 @@ from django.shortcuts import render
 from rest_framework import status, views
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny
+from rest_framework_simplejwt.views import TokenRefreshView
 from .serializers import *
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
@@ -93,7 +95,8 @@ class SignUpView(views.APIView):
         )
 
 class LoginView(views.APIView):
-
+    authentication_classes = []
+    permission_classes = [AllowAny]
     @swagger_auto_schema(request_body=LoginSerializer)
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -160,6 +163,17 @@ class DeleteAccountView(views.APIView):
         user.save()
 
         return Response({"message": "회원 탈퇴 완료"}, status=status.HTTP_200_OK)
+class LogoutView(views.APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+
+        user.current_session_id = None
+        user.save(update_fields=["current_session_id"])
+
+        return Response({"message": "로그아웃 완료"}, status=status.HTTP_200_OK)
+
 class IdentityVerificationLevelView(views.APIView):
     permission_classes = [IsAuthenticated]
     """
