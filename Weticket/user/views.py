@@ -244,33 +244,33 @@ class IdentityVerificationRecordView(views.APIView):
         
         # 본인인증 결과 JWT 토큰 파싱
         if is_success:
-            encoded_payment = token.split('.')[1]
-            verification_result = json.loads(base64.urlsafe_b64decode(encoded_payment + '=' * (4 - len(encoded_payment) % 4)))
-            # try:
-            #     parse_success, verification_result, error_type = self.parse_token_via_api(token) # (CX API 호출)
+            # encoded_payment = token.split('.')[1] # CX 없이 직접 파싱
+            # verification_result = json.loads(base64.urlsafe_b64decode(encoded_payment + '=' * (4 - len(encoded_payment) % 4)))
+            try:
+                parse_success, verification_result, error_type = self.parse_token_via_api(token) # (CX API 호출)
                 
-            #     # 파싱 실패 시
-            #     if not parse_success:
-            #         # client 문제면 400_BAD_REQUEST 반환
-            #         if error_type == 'client_error':
-            #             return Response({
-            #             'message': verification_result, # 파싱API 반환값 중 clientMessage
-            #             'error_code': 'token_parsing_client'
-            #         }, status=status.HTTP_400_BAD_REQUEST)
+                # 파싱 실패 시
+                if not parse_success:
+                    # client 문제면 400_BAD_REQUEST 반환
+                    if error_type == 'client_error':
+                        return Response({
+                        'message': verification_result, # 파싱API 반환값 중 clientMessage
+                        'error_code': 'token_parsing_client'
+                    }, status=status.HTTP_400_BAD_REQUEST)
                     
-            #         # server 문제면 503_SERVICE_UNAVAILABLE 반환
-            #         else:
-            #             return Response({
-            #                 'message': '본인인증 결과 토큰 파싱 API 호출 실패',
-            #                 'error_code': 'token_parsing_server'
-            #             }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+                    # server 문제면 503_SERVICE_UNAVAILABLE 반환
+                    else:
+                        return Response({
+                            'message': '본인인증 결과 토큰 파싱 API 호출 실패',
+                            'error_code': 'token_parsing_server'
+                        }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
                     
-            # except Exception as e:
-            #     print(f"본인인증 처리 중 오류 발생: {str(e)}")
-            #     return Response({
-            #         'message': '본인인증 결과 토큰 파싱 API 호출 실패',
-            #         'error_code': 'token_parsing_server'
-            #     }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            except Exception as e:
+                print(f"본인인증 처리 중 오류 발생: {str(e)}")
+                return Response({
+                    'message': '본인인증 결과 토큰 파싱 API 호출 실패',
+                    'error_code': 'token_parsing_server'
+                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         
         # 인증 시도 기록
         attemp_record = UserVerificationAttempt.objects.create(
@@ -286,11 +286,13 @@ class IdentityVerificationRecordView(views.APIView):
             # CI 가공해서 식별키 생성
             original_ci = verification_result.get('ci')
             processed_ci = self.process_ci_with_hmac_sha256(original_ci)
-            if User.objects.filter(processed_ci = processed_ci).exclude(user_id = user_id).exists(): # CI 동일한 계정 있으면
+            existing_user = User.objects.filter(processed_ci = processed_ci).exclude(user_id = user_id).first()
+            if existing_user: # CI 동일한 계정 있으면
                 return Response({
                     'message': '다른 계정에서 인증된 사용자',
-                    'error_code': 'duplicated_ci'
-                }, status=status.HTTP_400_BAD_REQUEST)
+                    'error_code': 'duplicated_ci',
+                    'existing_login_id': existing_user.login_id
+                }, status=status.HTTP_409_CONFLICT)
             user.processed_ci = processed_ci
             # 인증 상태, 시각 업데이트
             if next_level == 'mobile_id': # 추가VC인증이면 level 바로 업뎃, 일반인증이면 DID 발급 성공 시 update_verification_level 함수 호출
@@ -474,7 +476,7 @@ class RegisterDIDView(views.APIView):
             return Response({"error": f"User with id '{user_id}' not found."}, status=404)
         
         # 이 사용자가 이미 다른 DID를 발급받았는지 확인
-        # if user.did:
+        #if user.did:
         #    return Response({"error": "This user account already has a registered DID."}, status=409)
 
         # CI 값 존재 여부 등 기타 조건 확인

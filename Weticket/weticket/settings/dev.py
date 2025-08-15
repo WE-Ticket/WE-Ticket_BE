@@ -3,7 +3,7 @@ from .base import *  # noqa
 
 
 DEBUG = True
-ALLOWED_HOSTS=['13.236.171.188', '127.0.0.1', 'localhost']
+ALLOWED_HOSTS=['43.201.185.8', '127.0.0.1', 'localhost']
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
