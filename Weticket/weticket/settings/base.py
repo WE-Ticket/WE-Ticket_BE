@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'drf_yasg',  # Swagger 문서화
     'drf_spectacular',  # OpenAPI 문서화
     'rest_framework_simplejwt',  # JWT 인증
+    'rest_framework_simplejwt.token_blacklist',
 
     # 만든 앱 추가 
     'performance.apps.PerformanceConfig', 
@@ -89,7 +90,7 @@ TEMPLATES = [
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'user.authentication.SingleSessionAuthentication',
     ),
 }
 
@@ -99,6 +100,7 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'USER_ID_FIELD': 'user_id',
+    'BLACKLIST_AFTER_ROTATION': True,
 }
 
 WSGI_APPLICATION = 'weticket.wsgi.application'
