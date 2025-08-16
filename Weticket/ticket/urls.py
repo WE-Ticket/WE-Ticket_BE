@@ -51,7 +51,5 @@ urlpatterns = [
     path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
     
     # 결제 PG사 연결
-    path('api/item', PayView.as_view()),
-    path('api/payment/complete', PayComView.as_view()),
-    path('api/payment/webhook', PayHookView.as_view())
+    path('payment-target', TicketPaymentTargetView.as_view())
 ]

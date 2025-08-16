@@ -20,6 +20,7 @@ import os
 from dotenv import load_dotenv
 import base64
 import json
+import random
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 
@@ -172,7 +173,7 @@ class SeatZoneLayoutView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 class TicketCreateView(views.APIView):
-    permission_classes = [IsAuthenticated]
+    # permission_classes = [IsAuthenticated]
 
     """
     티켓 발행 요청 API
@@ -196,11 +197,18 @@ class TicketCreateView(views.APIView):
             user = data['user']
             seat = data['seat']
             session = data['performance_session']
+            payment_number = data['payment_number']
         except KeyError as e:
             return Response({
                 "error": f"필수 데이터 누락: {str(e)}"
             }, status=status.HTTP_400_BAD_REQUEST)
 
+        # 결제 검증
+        payment = sync_payment(payment_number)
+        if payment is None:
+            return Response({"error": "결제 동기화에 실패했습니다."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 티켓 발행
         did = user.did
         performance_id = session.performance.performance_id
         session_id = session.performance_session_id
@@ -266,7 +274,8 @@ class TicketCreateView(views.APIView):
             ticket_ownership = TicketOwnership.objects.create(
                 ticket=ticket,
                 user=user,
-                payment_type='buy_ticket'
+                payment_type='buy_ticket',
+                payment = payment
             )
             seat.reservation_status='sold'
             seat.save()
@@ -774,86 +783,151 @@ class EntryNonceView(views.APIView):
 from dataclasses import dataclass, asdict
 import portone_server_sdk as portone
 
-@dataclass
-class Item:
-    id: str
-    name: str
-    price: int
-    currency: portone.common.Currency
-
-@dataclass
-class Payment:
-    status: str
-
-item = Item("shoes", "신발", 1000, "KRW")
-items = {"shoes": item}
 portone_client = portone.PaymentClient(secret=os.environ["V2_API_SECRET"])
 
-class PayView(views.APIView):
-    def get(self, request):
-        data = asdict(item) # 예시 {'id': 'shoes', 'name': '신발', 'price': 1000, 'currency': 'KRW'}
-        return Response(data, status=status.HTTP_200_OK)
+@dataclass
+class PaymentTarget:
+    payment_number: str # 주문번호
+    name: str # 주문명
+    price: int
+    currency: portone.common.Currency # 화폐
 
-class PayComView(views.APIView):
+
+class TicketPaymentTargetView(views.APIView):
+    # permission_classes = [IsAuthenticated]
+    """
+    결제 대상 정보 요청 API (티켓 예매)
+    
+    - 결제 전 호출됨. 결제 후에는 티켓발행API 호출
+    - 양도 이행 시 TicketPaymentTargetView 대신 TransferPaymentTargetView 이용
+    """
+    @swagger_auto_schema(
+        request_body=TicketPaymentTargetSerializer
+    )
     def post(self, request):
-        if "paymentId" not in request.data:
-            return Response({"message": "올바르지 않은 요청입니다."}, status=status.HTTP_400_BAD_REQUEST)
-        payment_id = request.data.get("paymentId")
-        payment = sync_payment(payment_id)
-        if payment is None:
-            return Response({"message": "결제 동기화에 실패했습니다."}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = TicketPaymentTargetSerializer(data=request.data)
         
-        data = asdict(payment)
-        return Response(data, status=status.HTTP_200_OK)
+        # 입력값 검증
+        if not serializer.is_valid():
+            return Response({
+                "error": "유효하지 않은 입력값입니다.",
+                "details": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        data = serializer.validated_data
 
-class PayHookView(views.APIView):
-    def post(self, request):
         try:
-            webhook = portone.webhook.verify(
-                os.environ["V2_WEBHOOK_SECRET"],
-                request.get_data(as_text=True),
-                request.headers,
-            )
-        except portone.webhook.WebhookVerificationError:
-            return Response({"message": "실패: Bad Request"}, status=status.HTTP_400_BAD_REQUEST)
-        if not isinstance(webhook, dict) and isinstance(webhook.data, portone.webhook.WebhookTransactionData):
-            sync_payment(webhook.data.payment_id)
-        return Response({"message": "성공"}, status=status.HTTP_200_OK)
+            user = data['user']
+            seat = data['seat']
+            session = data['performance_session']
+        except KeyError as e:
+            return Response({
+                "error": f"필수 데이터 누락: {str(e)}"
+            }, status=status.HTTP_400_BAD_REQUEST)
 
-payment_store = {}
+        # name 구하기
+        performance_title = session.performance.title
+        seat_zone = seat.seat_zone
+        seat_number = seat.seat_number
+        payment_name = f'[티켓] {performance_title} - {seat_zone}구역 {seat_number}'
+        
+        # 나머지 정보 구하기
+        payment_number = generate_payment_number() # 주문번호
+        price = seat.seat_pricing.price
+        currency = "KRW"
+        
+        # 반환
+        payment_target = PaymentTarget(payment_number, payment_name, price, currency)
+        return Response(asdict(payment_target), status=status.HTTP_200_OK)
 
-def sync_payment(payment_id):
-    if payment_id not in payment_store:
-        payment_store[payment_id] = Payment("PENDING")
-    payment = payment_store[payment_id]
+def generate_payment_number():
+    timestamp = datetime.now().strftime('%y%m%d%H%M%S')
+    random_part = ''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ', k=8)) # 혼동되기 쉬운 I, O 제외
+    payment_number = timestamp + random_part
+    return payment_number
+
+
+def sync_payment(payment_number):
     try:
-        actual_payment = portone_client.get_payment(payment_id=payment_id)
+        payment = Payment.objects.get(payment_number=payment_number)
+    except Payment.DoesNotExist:
+        payment = Payment.objects.create(
+            payment_number = payment_number,
+            status='in_progress'
+        )
+    
+    try:
+        actual_payment = portone_client.get_payment(payment_id=payment_number)
     except portone.payment.GetPaymentError:
         return None
     
     if isinstance(actual_payment, portone.payment.PaidPayment):
-        if not verify_payment(actual_payment):
-            print("NOT verify_payment") # test (추후 삭제?)
+        is_verified, custom_data = verify_payment(actual_payment)
+        if not is_verified:
+            print("결제 검증 실패")
             return None
-        if payment.status == "PAID":
+        
+        # 구매번호 제외 나머지 결제 정보 업데이트
+        payment.price = custom_data["price"]
+        payment.paid_at = actual_payment.paid_at
+        payment.method = get_payment_method(actual_payment)
+        # 상태 업데이트
+        if payment.status == "completed":
             return payment
-        payment.status = "PAID"
-        print("결제 성공\nactual_payment: ", actual_payment) # test (추후 삭제?)
+        payment.status = "completed"
+        payment.save()
+        
+        print("결제 성공")
+        # print("actual_payment: ", actual_payment)
     else:
         return None
     return payment
 
-def verify_payment(payment):
-    # if payment.channel.type != "LIVE": # 테스트 연결이라 TEST
+
+def verify_payment(actual_payment):
+    # if actual_payment.channel.type != "LIVE": # 테스트 연결이라 "TEST"
     #     return False
-    if payment.custom_data is None:
-        return False
-    custom_data = json.loads(payment.custom_data)
-    if "item" not in custom_data or custom_data["item"] not in items:
-        return False
-    item = items[custom_data["item"]]
-    return (
-      payment.order_name == item.name
-      and payment.amount.total == item.price
-      and payment.currency == item.currency
+    if actual_payment.custom_data is None:
+        return False, None
+    custom_data = json.loads(actual_payment.custom_data)
+    
+    required_keys = ["name", "price", "currency"]
+    if not all(key in custom_data for key in required_keys):
+        return False, None
+    is_verified = (
+        actual_payment.order_name == custom_data["name"]
+        and actual_payment.amount.total == custom_data["price"]
+        and actual_payment.currency == custom_data["currency"]
     )
+    return is_verified, custom_data
+
+
+def get_payment_method(actual_payment):
+    method = actual_payment.method
+    
+    # method_info 구하기
+    if hasattr(method, 'provider'):  # PaymentMethodEasyPay
+        method_info = {
+            'type': 'easy_pay',
+            'provider': method.provider,  # 'NAVERPAY'
+            'card_issuer': method.easy_pay_method.card.issuer if hasattr(method.easy_pay_method, 'card') else None # 'SHINHAN_CARD'
+        }
+    elif hasattr(method, 'card'):  # PaymentMethodCard
+        method_info = {
+            'type': 'card',
+            'provider': None,
+            'card_issuer': method.card.issuer  # 'SHINHAN_CARD'
+        }
+    else:
+        return None # 가상계좌 등은 아직 구현 X
+    
+    # DB에 저장할 문자열로 가공
+    easy_pay_provider = method_info['provider']
+    card_issuer = method_info['card_issuer']
+    if easy_pay_provider:
+        if card_issuer != None:
+            return f'{easy_pay_provider} ({card_issuer})'
+        else:
+            return easy_pay_provider
+    else:
+        return card_issuer
