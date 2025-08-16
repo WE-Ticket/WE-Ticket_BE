@@ -46,4 +46,6 @@ urlpatterns = [
     # (선택) ReDoc UI 경로도 추가 가능
     path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
 
+   # 1대1 문의
+   path('inquiry/', InquiryView.as_view()),
 ]
