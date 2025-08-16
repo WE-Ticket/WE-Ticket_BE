@@ -295,7 +295,8 @@ class TicketCreateView(views.APIView):
                 ticket_ownership = TicketOwnership.objects.create(
                     ticket=ticket,
                     user=user,
-                    payment_type='buy_ticket'
+                    payment_type='buy_ticket',
+                    payment = payment
                 )
                 seat.reservation_status='sold'
                 seat.save()
@@ -306,28 +307,6 @@ class TicketCreateView(views.APIView):
                 }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         except Exception as e:
             return Response({"error": "티켓 발행 중 오류가 발생했습니다.", "details": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-        try:
-            ticket = Ticket.objects.create(
-                performance_session=session,
-                seat=seat,
-                transaction_hash=tx_hash,
-                nft_token_id=token_id,
-                nft_status='issued'
-            )
-            ticket_ownership = TicketOwnership.objects.create(
-                ticket=ticket,
-                user=user,
-                payment_type='buy_ticket',
-                payment = payment
-            )
-            seat.reservation_status='sold'
-            seat.save()
-        except Exception as e:
-            return Response({
-                "error": "티켓 DB 저장 실패",
-                "details": str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({
                 "ticket_id": ticket.ticket_id,

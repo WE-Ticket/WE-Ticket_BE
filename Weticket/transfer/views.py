@@ -466,7 +466,7 @@ class TransferTicketTogglePublicView(views.APIView):
 
 
 class TransferTicketProcessView(views.APIView):
-    # permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated]
     """
     양도 이행 요청 API
     """
@@ -529,7 +529,7 @@ class TransferTicketProcessView(views.APIView):
 
 
 class TransferPaymentTargetView(views.APIView):
-    # permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated]
     """
     결제 대상 정보 요청 API (양도 이행)
     
