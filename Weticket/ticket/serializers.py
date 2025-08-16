@@ -109,8 +109,10 @@ class TicketCreateSerializer(serializers.Serializer):
     performance_session_id = serializers.IntegerField()
     seat_id = serializers.IntegerField()
     user_id = serializers.IntegerField()
+    payment_number = serializers.CharField()
 
     def validate(self, data):
+        # 티켓 발행 관련
         try:
             data['performance_session'] = PerformanceSession.objects.get(pk=data['performance_session_id'])
         except PerformanceSession.DoesNotExist:
@@ -133,6 +135,10 @@ class TicketCreateSerializer(serializers.Serializer):
         if TicketOwnership.objects.filter(user=data['user'], ticket__performance_session=data['performance_session_id']).exists():
             raise serializers.ValidationError("1인 1티켓만 가능")
 
+        # 결제 검증
+        if not data['payment_number']:
+            raise serializers.ValidationError("No payment_number value")
+        
         return data
 
     def to_blockchain_args(self):
@@ -162,6 +168,36 @@ class TicketCreateSerializer(serializers.Serializer):
             public_key,
             auth_timestamp
         )
+
+class TicketPaymentTargetSerializer(serializers.Serializer):
+    performance_session_id = serializers.IntegerField()
+    seat_id = serializers.IntegerField()
+    user_id = serializers.IntegerField()
+
+    def validate(self, data):
+        try:
+            data['performance_session'] = PerformanceSession.objects.get(pk=data['performance_session_id'])
+        except PerformanceSession.DoesNotExist:
+            raise serializers.ValidationError("Invalid performance_session_id.")
+
+        try:
+            seat = Seat.objects.get(pk=data['seat_id'], performance_session_id=data['performance_session_id'])
+            data['seat'] = seat
+        except Seat.DoesNotExist:
+            raise serializers.ValidationError("Invalid seat_id for this session.")
+
+        if seat.reservation_status != 'available':
+            raise serializers.ValidationError("This seat is already reserved.")
+
+        try:
+            data['user'] = User.objects.get(pk=data['user_id'])
+        except User.DoesNotExist:
+            raise serializers.ValidationError("Invalid user_id.")
+        
+        if TicketOwnership.objects.filter(user=data['user'], ticket__performance_session=data['performance_session_id']).exists():
+            raise serializers.ValidationError("1인 1티켓만 가능")
+
+        return data
     
 class TicketSerializer(serializers.ModelSerializer):
     class Meta:
@@ -338,26 +374,26 @@ class AbstractPaymentInfoSerializer(AbstractTicketInfoSerializer):
     def get_payment_created_at(self, obj): 
         return self._payment.created_at if self._payment else None
     
-    # FIXME: 결제정보 하드코딩. PG사 연결 후 수정
     # 결제정보: 공통
     def get_payment_number(self, obj):
-        return 'ORD202506201430001'
+        return self._payment.payment_number if self._payment else None
     def get_price(self, obj):
-        return 130000
+        return self._payment.payment_price if self._payment else None
     def get_mothod(self, obj):
-        return '카카오페이'
+        return self._payment.method if self._payment else None
     def get_payment_datetime(self, obj):
-        return '2025-07-01 10:30:00'
+        return self._payment.paid_at if self._payment else None
     
+    # FIXME: PG사 실제 연결 후 (무통장입금, 환불) 구현
     # 결제정보: 입금 대기
     def get_deposit_account(self, obj):
         return "신한 100-123-123456" if obj.payment_type == 'buy_ticket' and self._payment_status == 'in_progress' else None
     def get_deposit_deadline(self, obj):
-        return "2025-07-02 00:00:00" if obj.payment_type == 'buy_ticket' and self._payment_status == 'in_progress' else None
+        return "2025-09-04 00:00:00" if obj.payment_type == 'buy_ticket' and self._payment_status == 'in_progress' else None
     
     # 결제정보: 환불
     def get_refund_finish_datetime(self, obj): 
-        return "2025-07-02 00:00:00" if obj.payment_type in ['cancel_ticket', 'sell_transfer_ticket'] and self._payment_status == 'completed' else None
+        return "2025-09-02 00:00:00" if obj.payment_type in ['cancel_ticket', 'sell_transfer_ticket'] and self._payment_status == 'completed' else None
 
 class PaymentInfoSerializer(AbstractPaymentInfoSerializer):
     archived_at = serializers.SerializerMethodField()
