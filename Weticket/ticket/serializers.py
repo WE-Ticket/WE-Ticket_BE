@@ -117,24 +117,16 @@ class TicketCreateSerializer(serializers.Serializer):
             data['performance_session'] = PerformanceSession.objects.get(pk=data['performance_session_id'])
         except PerformanceSession.DoesNotExist:
             raise serializers.ValidationError("Invalid performance_session_id.")
-
         try:
             seat = Seat.objects.get(pk=data['seat_id'], performance_session_id=data['performance_session_id'])
             data['seat'] = seat
         except Seat.DoesNotExist:
             raise serializers.ValidationError("Invalid seat_id for this session.")
-
-        if seat.reservation_status != 'available':
-            raise serializers.ValidationError("This seat is already reserved.")
-
         try:
             data['user'] = User.objects.get(pk=data['user_id'])
         except User.DoesNotExist:
             raise serializers.ValidationError("Invalid user_id.")
         
-        if TicketOwnership.objects.filter(user=data['user'], ticket__performance_session=data['performance_session_id']).exists():
-            raise serializers.ValidationError("1인 1티켓만 가능")
-
         # 결제 검증
         if not data['payment_number']:
             raise serializers.ValidationError("No payment_number value")
