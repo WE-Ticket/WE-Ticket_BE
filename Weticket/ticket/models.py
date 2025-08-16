@@ -122,15 +122,20 @@ class Payment(models.Model):
     ]
     
     payment_id = models.AutoField(primary_key=True, db_column='payment_id')
-    user = models.ForeignKey('user.User', on_delete=models.CASCADE)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='completed')    
-    payment_info = models.JSONField()
+    # payment_info = models.JSONField()
+    payment_number = models.CharField(max_length=30, unique=True, null=True) # 원래는 null 불가인데 기존 DB에 반영하기 위해
+    price = models.PositiveIntegerField(null=True)
+    method = models.CharField(max_length=30, null=True)
+    paid_at = models.DateTimeField(null=True)
+    
     created_at = models.DateTimeField(auto_now_add=True)
     
     class Meta:
         db_table = 'payments'
         indexes = [
             models.Index(fields=['created_at'], name='idx_payment_created_at'),
+            models.Index(fields=['payment_number'], name='idx_payment_number'),
         ]
 
     def __str__(self):
