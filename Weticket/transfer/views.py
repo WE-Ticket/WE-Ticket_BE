@@ -498,6 +498,7 @@ class TransferTicketProcessView(views.APIView):
         payment = sync_payment(payment_number)
         if payment is None:
             return Response({"error": "결제 동기화에 실패했습니다."}, status=status.HTTP_400_BAD_REQUEST)
+        
         # DB 업데이트
         # 기존 티켓 소유권 비활성화
         old_ticket_history = TicketOwnershipHistory.objects.create(
