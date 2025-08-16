@@ -174,7 +174,7 @@ class SeatZoneLayoutView(views.APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 class TicketCreateView(views.APIView):
-    # permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated]
 
     """
     티켓 발행 요청 API
@@ -838,7 +838,7 @@ class PaymentTarget:
 
 
 class TicketPaymentTargetView(views.APIView):
-    # permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated]
     """
     결제 대상 정보 요청 API (티켓 예매)
     
@@ -883,6 +883,7 @@ class TicketPaymentTargetView(views.APIView):
         # 반환
         payment_target = PaymentTarget(payment_number, payment_name, price, currency)
         return Response(asdict(payment_target), status=status.HTTP_200_OK)
+
 
 def generate_payment_number():
     timestamp = datetime.now().strftime('%y%m%d%H%M%S')
