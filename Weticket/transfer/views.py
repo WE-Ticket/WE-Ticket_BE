@@ -241,7 +241,7 @@ class MyRegisteredTransferTicketView(views.APIView):
         
         now = timezone.now()
         transfer_tickets = TransferTicket.objects.filter(
-            ticket__user = user_id
+            from_user = user_id
         )
         
         # 기간 입력된 경우 추가 필터링
