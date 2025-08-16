@@ -21,7 +21,17 @@ urlpatterns = [
    path('login/', LoginView.as_view(), name='login'),
    path("logout/", LogoutView.as_view(), name="logout"),
    path('check-login-id/', CheckLoginIdDuplicateView.as_view(), name='check-login-id'),
+   path('check-phone-number/', CheckPhoneDuplicateView.as_view(), name='check-phone-number'),
    path('account/delete/', DeleteAccountView.as_view(), name='delete-account'),
+
+   # 아이디 찾기
+    path('find-id/', FindIDView.as_view(), name='find-id'),
+    path('verify-id/', VerifyIDView.as_view(), name='verify-id'),
+
+    # 비밀번호 찾기 및 재설정
+    path('find-password/', FindPasswordView.as_view(), name='find-password'),
+    path('verify-password/', VerifyPasswordView.as_view(), name='verify-password'),
+    path('reset-password/', ResetPasswordView.as_view(), name='reset-password'),
       
    path('identity-verification-level/', IdentityVerificationLevelView.as_view(), name='identity-verification-level'),
    path('identity-verification-record/', IdentityVerificationRecordView.as_view(), name='identity-verification-record'),

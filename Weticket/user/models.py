@@ -147,3 +147,13 @@ class AgencyUser(models.Model):
 
     def __str__(self):
         return f"{self.agency_user_id} - {self.login_id}"
+
+
+class PhoneVerification(models.Model):
+    phone_number = models.CharField(max_length=20)
+    code = models.CharField(max_length=6)
+    expires_at = models.DateTimeField()
+    login_id_verified = models.BooleanField(default=False)
+
+    def is_valid(self, code):
+        return self.code == code and timezone.now() <= self.expires_at
