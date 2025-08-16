@@ -10,6 +10,9 @@ from drf_yasg import openapi
 from .models import *
 from django.shortcuts import get_object_or_404
 from datetime import datetime
+import random
+from datetime import timedelta
+from django.utils import timezone
 from .blockchain_did import get_did_doc_from_besu, register_did_to_besu
 import uuid
 import base64
@@ -47,7 +50,37 @@ class CheckLoginIdDuplicateView(views.APIView):
 
         is_duplicate = User.objects.filter(login_id=login_id).exists()
         return Response({"is_duplicate": is_duplicate}, status=status.HTTP_200_OK)
-# Create your views here.
+
+class CheckPhoneDuplicateView(views.APIView):
+
+    @swagger_auto_schema(
+        manual_parameters=[
+            openapi.Parameter(
+                'phone_number',
+                openapi.IN_QUERY,
+                description="중복 확인할 전화번호",
+                type=openapi.TYPE_STRING,
+                required=True
+            )
+        ],
+        responses={
+            200: openapi.Schema(
+                type=openapi.TYPE_OBJECT,
+                properties={
+                    'is_duplicate': openapi.Schema(type=openapi.TYPE_BOOLEAN, description='중복 여부'),
+                }
+            ),
+            400: 'phone_number 파라미터 누락 에러'
+        }
+    )
+    def get(self, request, format=None):
+        phone_number = request.query_params.get('phone_number', None)
+        if phone_number is None:
+            return Response({"error": "phone_number 파라미터가 필요합니다."}, status=status.HTTP_400_BAD_REQUEST)
+
+        is_duplicate = User.objects.filter(phone_number=phone_number).exists()
+        return Response({"is_duplicate": is_duplicate}, status=status.HTTP_200_OK)
+
 class SignUpView(views.APIView):
 
     @swagger_auto_schema(
@@ -173,6 +206,247 @@ class LogoutView(views.APIView):
         user.save(update_fields=["current_session_id"])
 
         return Response({"message": "로그아웃 완료"}, status=status.HTTP_200_OK)
+
+def send_sms_mock(phone_number, code): 
+    print(f"[MOCK SMS] {phone_number} -> 인증코드: {code}") 
+    return phone_number, code
+
+class FindIDView(views.APIView):
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "phone_number": openapi.Schema(type=openapi.TYPE_STRING, description="휴대폰 번호"),
+            },
+            required=["phone_number"],
+            example={"phone_number": "01012345678"}
+        ),
+        responses={
+            200: openapi.Response(
+                description="인증코드 발송 성공",
+                examples={
+                    "application/json": {
+                        "message": "인증코드가 발송되었습니다.",
+                        "phone_number": "01012345678",
+                        "verification_code": "123456"
+                    }
+                }
+            ),
+            404: openapi.Response(description="해당 전화번호의 회원이 없습니다."),
+        }
+    )
+    def post(self, request):
+        phone_number = request.data.get("phone_number")
+        try:
+            user = User.objects.get(phone_number=phone_number)
+        except User.DoesNotExist:
+            return Response({"error": "해당 전화번호의 회원이 없습니다."}, status=404)
+
+        code = str(random.randint(100000, 999999))
+        phone_number, sent_code = send_sms_mock(phone_number, code)
+        PhoneVerification.objects.update_or_create(
+            phone_number=phone_number,
+            defaults={"code": code, "expires_at": timezone.now() + timedelta(minutes=5)}
+        )
+
+        return Response({
+            "message": "인증코드가 발송되었습니다.",
+            "phone_number": phone_number,
+            "verification_code": sent_code
+        })
+
+class VerifyIDView(views.APIView):
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "phone_number": openapi.Schema(type=openapi.TYPE_STRING, description="휴대폰 번호"),
+                "code": openapi.Schema(type=openapi.TYPE_STRING, description="인증 코드"),
+            },
+            required=["phone_number", "code"],
+            example={"phone_number": "01012345678", "code": "123456"}
+        ),
+        responses={
+            200: openapi.Response(
+                description="인증 성공",
+                examples={
+                    "application/json": {
+                        "message": "인증 성공",
+                        "login_id": "user123"
+                    }
+                }
+            ),
+            404: openapi.Response(description="사용자를 찾을 수 없습니다."),
+            400: openapi.Response(description="인증코드가 올바르지 않거나 만료되었습니다."),
+        }
+    )
+    def post(self, request):
+        phone_number = request.data.get("phone_number")
+        code = request.data.get("code")
+
+        try:
+            user = User.objects.get(phone_number=phone_number)
+        except User.DoesNotExist:
+            return Response({"error": "사용자를 찾을 수 없습니다."}, status=404)
+        
+        try:
+            verification = PhoneVerification.objects.get(phone_number=phone_number)
+        except PhoneVerification.DoesNotExist:
+            return Response({"error": "인증코드가 존재하지 않습니다."}, status=404)
+
+        if not verification.is_valid(code):
+            return Response({"error": "인증코드가 올바르지 않거나 만료되었습니다."}, status=400)
+
+        verification.delete()
+
+        return Response({
+            "message": "인증 성공",
+            "login_id": user.login_id
+        })
+
+
+class FindPasswordView(views.APIView):
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "phone_number": openapi.Schema(type=openapi.TYPE_STRING, description="휴대폰 번호"),
+                "login_id": openapi.Schema(type=openapi.TYPE_STRING, description="로그인 아이디"),
+            },
+            required=["phone_number", "login_id"],
+            example={"phone_number": "01012345678", "login_id": "user123"}
+        ),
+        responses={
+            200: openapi.Response(
+                description="인증코드 발송 성공",
+                examples={
+                    "application/json": {
+                        "message": "인증코드가 발송되었습니다.",
+                        "login_id": "user123",
+                        "phone_number": "01012345678",
+                        "verification_code": "123456"
+                    }
+                }
+            ),
+            404: openapi.Response(description="사용자를 찾을 수 없습니다."),
+        }
+    )
+    def post(self, request):
+        phone_number = request.data.get("phone_number")
+        login_id = request.data.get("login_id")
+
+        try:
+            user = User.objects.get(phone_number=phone_number, login_id=login_id)
+        except User.DoesNotExist:
+            return Response({"error": "사용자를 찾을 수 없습니다."}, status=404)
+
+        code = str(random.randint(100000, 999999))
+        phone_number, code = send_sms_mock(phone_number, code)
+        PhoneVerification.objects.update_or_create(
+            phone_number=phone_number,
+            defaults={"code": code, "expires_at": timezone.now() + timedelta(minutes=5)}
+        )
+        return Response({
+            "message": "인증코드가 발송되었습니다.",
+            "login_id": login_id,
+            "phone_number": phone_number,
+            "verification_code": code
+        })
+
+class VerifyPasswordView(views.APIView):
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "phone_number": openapi.Schema(type=openapi.TYPE_STRING, description="휴대폰 번호"),
+                "login_id": openapi.Schema(type=openapi.TYPE_STRING, description="로그인 아이디"),
+                "code": openapi.Schema(type=openapi.TYPE_STRING, description="인증 코드"),
+            },
+            required=["phone_number", "login_id", "code"],
+            example={"phone_number": "01012345678", "login_id": "user123", "code": "123456"}
+        ),
+        responses={
+            200: openapi.Response(
+                description="인증 성공",
+                examples={
+                    "application/json": {
+                        "message": "인증 성공",
+                        "login_id": "user123",
+                        "can_reset_password": True
+                    }
+                }
+            ),
+            404: openapi.Response(description="사용자를 찾을 수 없습니다."),
+            400: openapi.Response(description="인증코드가 올바르지 않거나 만료되었습니다."),
+        }
+    )
+    def post(self, request):
+        phone_number = request.data.get("phone_number")
+        login_id = request.data.get("login_id")
+        code = request.data.get("code")
+
+        try:
+            user = User.objects.get(phone_number=phone_number, login_id=login_id)
+        except User.DoesNotExist:
+            return Response({"error": "사용자를 찾을 수 없습니다."}, status=404)
+
+        try:
+            verification = PhoneVerification.objects.get(phone_number=phone_number)
+        except PhoneVerification.DoesNotExist:
+            return Response({"error": "인증코드가 존재하지 않습니다."}, status=404)
+
+        if not verification.is_valid(code):
+            return Response({"error": "인증코드가 올바르지 않거나 만료되었습니다."}, status=400)
+
+        verification.login_id_verified = True
+        verification.save()
+
+        return Response({
+            "message": "인증 성공",
+            "login_id": user.login_id,
+            "can_reset_password": True
+        })
+
+class ResetPasswordView(views.APIView):
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "phone_number": openapi.Schema(type=openapi.TYPE_STRING, description="휴대폰 번호"),
+                "login_id": openapi.Schema(type=openapi.TYPE_STRING, description="로그인 아이디"),
+                "new_password": openapi.Schema(type=openapi.TYPE_STRING, description="새 비밀번호"),
+            },
+            required=["phone_number", "login_id", "new_password"],
+            example={"phone_number": "01012345678", "login_id": "user123", "new_password": "newpassword123"}
+        ),
+        responses={
+            200: openapi.Response(description="비밀번호 변경 성공"),
+            404: openapi.Response(description="사용자를 찾을 수 없습니다."),
+            400: openapi.Response(description="인증이 완료되지 않았거나 인증코드가 올바르지 않습니다."),
+        }
+    )
+    def post(self, request):
+        phone_number = request.data.get("phone_number")
+        login_id = request.data.get("login_id")
+        new_password = request.data.get("new_password")
+
+        try:
+            user = User.objects.get(phone_number=phone_number, login_id=login_id)
+        except User.DoesNotExist:
+            return Response({"error": "사용자를 찾을 수 없습니다."}, status=404)
+
+        try:
+            verification = PhoneVerification.objects.get(phone_number=phone_number)
+        except PhoneVerification.DoesNotExist:
+            return Response({"error": "인증코드가 존재하지 않습니다."}, status=400)
+
+        if not verification.login_id_verified:
+            return Response({"error": "인증이 완료되지 않았습니다."}, status=400)
+
+        user.set_password(new_password)
+        user.save()
+        verification.delete()
+        return Response({"message": "비밀번호가 성공적으로 변경되었습니다."})
 
 class IdentityVerificationLevelView(views.APIView):
     permission_classes = [IsAuthenticated]
