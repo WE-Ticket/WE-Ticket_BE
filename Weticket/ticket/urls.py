@@ -39,7 +39,7 @@ urlpatterns = [
    path('verify-entry-by-nfc/', VerifyEntryByNFCView.as_view(), name='verify-entry-by-nfc'),
    path('manual/info/', ManualVerifyInfoView.as_view(), name='manual_verify_info'),
    path('manual/check/', ManualVerifyCheckView.as_view(), name='manual_verify_check'),
-   path('gate-entry-start/', VerifyGateStartView.as_view()), # 입장 (CX 방법): 게이트 모니터 웹 트리거
+   # path('gate-entry-start/', VerifyGateStartView.as_view()), # 입장 (CX 방법): 게이트 모니터 웹 트리거
 
    # 입장 (did auth 기반)
    path('entry-nonce/', EntryNonceView.as_view(), name='entry-nonce'),
@@ -49,4 +49,7 @@ urlpatterns = [
 
     # (선택) ReDoc UI 경로도 추가 가능
     path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
+    
+    # 결제 PG사 연결
+    path('payment-target', TicketPaymentTargetView.as_view())
 ]

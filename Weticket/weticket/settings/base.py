@@ -27,16 +27,16 @@ SECRET_KEY = 'django-insecure-iwwm75t)p6c+r2n#j!-@)4_7p3he=v_27j-+!mz-qo48xu*%&w
 DEBUG = True
 
 ALLOWED_HOSTS = ['43.201.185.8', 'localhost', '127.0.0.1']
-CSRF_TRUSTED_ORIGINS = [
-    'http://43.201.185.8:8000',
-    'http://localhost:8000',
-    'http://127.0.0.1:8000'
-]
+# CSRF_TRUSTED_ORIGINS = [
+#     'http://43.201.185.8:8000',
+#     'http://localhost:8000',
+#     'http://127.0.0.1:8000'
+# ]
 
 # Application definition
 
 INSTALLED_APPS = [
-    'daphne',
+    # 'daphne',
     # 'channels', # Django Channel (Web socket을 위한)
     
     'django.contrib.admin',
@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'drf_spectacular',  # OpenAPI 문서화
     'rest_framework_simplejwt',  # JWT 인증
     'rest_framework_simplejwt.token_blacklist',
+    'corsheaders', # CORS 정책
 
     # 만든 앱 추가 
     'performance.apps.PerformanceConfig', 
@@ -69,6 +70,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'corsheaders.middleware.CorsMiddleware', # CORS 정책
 ]
 
 ROOT_URLCONF = 'weticket.urls'
@@ -105,11 +107,11 @@ SIMPLE_JWT = {
 
 WSGI_APPLICATION = 'weticket.wsgi.application'
 ASGI_APPLICATION = 'weticket.asgi.application'
-CHANNEL_LAYERS = { # 개발용 (프로덕션에서는 Redis 사용 권장)
-    'default': {
-        'BACKEND': 'channels.layers.InMemoryChannelLayer'
-    }
-}
+# CHANNEL_LAYERS = { # 개발용 (프로덕션에서는 Redis 사용 권장)
+#     'default': {
+#         'BACKEND': 'channels.layers.InMemoryChannelLayer'
+#     }
+# }
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
@@ -179,3 +181,10 @@ SWAGGER_SETTINGS = {
 AUTH_USER_MODEL = 'user.User'
 
 CI_SECRET_KEY = os.environ.get('CI_SECRET_KEY', '')
+
+# (PG사 연결 테스트용) Localhost 라이브 서버
+CORS_ORIGIN_WHITELIST = [
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+    "http://127.0.0.1:8000"
+]

@@ -887,6 +887,37 @@ class DIDAuthEntryView(views.APIView):
             "message": "entry approved",
         })
 
+class InquiryView(views.APIView):
+    permission_classes = [IsAuthenticated]
+    """
+    1:1 문의하기 API
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "inquiry_title": openapi.Schema(type=openapi.TYPE_STRING),
+                "inquiry_contents": openapi.Schema(type=openapi.TYPE_STRING),
+            },
+            required=["user_id", "inquiry_contents"],
+            example={"user_id":1, "inquiry_title":None, "inquiry_contents": "문의내용입니다."}
+        )
+    )
+    def post(self, request, format=None):
+        user_id = request.data.get('user_id')
+        inquiry_title = request.data.get('inquiry_title')
+        inquiry_contents = request.data.get('inquiry_contents')
+
+        user = get_object_or_404(User, user_id=user_id)
+                
+        inquiry = Inquiry.objects.create(
+            user = user,
+            inquiry_title = inquiry_title,
+            inquiry_contents = inquiry_contents
+        )
+        return Response({"message": "문의 저장 성공"}, status=status.HTTP_201_CREATED)
+
 class UserAgreementView(views.APIView):
     permission_classes = [IsAuthenticated]
     @swagger_auto_schema(

@@ -38,4 +38,7 @@ urlpatterns = [
 
     # (선택) ReDoc UI 경로도 추가 가능
     path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
+    
+    # 결제 PG사 연결
+    path('payment-target', TransferPaymentTargetView.as_view())
 ]

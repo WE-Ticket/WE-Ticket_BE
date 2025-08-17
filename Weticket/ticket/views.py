@@ -20,8 +20,9 @@ import os
 from dotenv import load_dotenv
 import base64
 import json
-from channels.layers import get_channel_layer
-from asgiref.sync import async_to_sync
+import random
+# from channels.layers import get_channel_layer
+# from asgiref.sync import async_to_sync
 from django.db import transaction
 
 load_dotenv()
@@ -197,11 +198,18 @@ class TicketCreateView(views.APIView):
             user = data['user']
             seat = data['seat']
             session = data['performance_session']
+            payment_number = data['payment_number']
         except KeyError as e:
             return Response({
                 "error": f"필수 데이터 누락: {str(e)}"
             }, status=status.HTTP_400_BAD_REQUEST)
 
+        # 결제 검증
+        payment = sync_payment(payment_number)
+        if payment is None:
+            return Response({"error": "결제 동기화에 실패했습니다."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 티켓 발행
         did = user.did
         performance_id = session.performance.performance_id
         session_id = session.performance_session_id
@@ -287,7 +295,8 @@ class TicketCreateView(views.APIView):
                 ticket_ownership = TicketOwnership.objects.create(
                     ticket=ticket,
                     user=user,
-                    payment_type='buy_ticket'
+                    payment_type='buy_ticket',
+                    payment = payment
                 )
                 seat.reservation_status='sold'
                 seat.save()
@@ -659,73 +668,73 @@ class ManualVerifyCheckView(views.APIView):
 
 ################### 입장 API (CX 방식) 추가 ####################
 
-class VerifyGateStartView(views.APIView):
-    """
-    입장 검증 (CX 방식)
-    : NFC 태그 시 입장 시작 --> 게이트에 본인인증 화면 띄우기
-    """
-    @swagger_auto_schema(
-        request_body=VerifyGateSerializer,
-        responses={
-            200: openapi.Response(
-                description='NFC 태그 완료',
-                examples={
-                    "application/json": {"message": "게이트 모니터에서 본인인증 단계를 시작했습니다."}
-                }
-            )
-        }
-    )
-    def post(self, request):
-        serializer = VerifyGateSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+# class VerifyGateStartView(views.APIView):
+#     """
+#     입장 검증 (CX 방식)
+#     : NFC 태그 시 입장 시작 --> 게이트에 본인인증 화면 띄우기
+#     """
+#     @swagger_auto_schema(
+#         request_body=VerifyGateSerializer,
+#         responses={
+#             200: openapi.Response(
+#                 description='NFC 태그 완료',
+#                 examples={
+#                     "application/json": {"message": "게이트 모니터에서 본인인증 단계를 시작했습니다."}
+#                 }
+#             )
+#         }
+#     )
+#     def post(self, request):
+#         serializer = VerifyGateSerializer(data=request.data)
+#         serializer.is_valid(raise_exception=True)
         
-        ticket_id = serializer.validated_data['ticket_id']
-        gate_id = serializer.validated_data['gate_id']
+#         ticket_id = serializer.validated_data['ticket_id']
+#         gate_id = serializer.validated_data['gate_id']
         
-        try:
-            # gate_id로 socket으로 통신 중인 게이트를 찾아서
-            channel_layer = get_channel_layer()
-            group_name = f"gate_{gate_id}"
+#         try:
+#             # gate_id로 socket으로 통신 중인 게이트를 찾아서
+#             channel_layer = get_channel_layer()
+#             group_name = f"gate_{gate_id}"
             
-            try:
-                ticket = Ticket.objects.get(ticket_id=ticket_id)
-                ticket_ownership = TicketOwnership.objects.get(ticket=ticket)
+#             try:
+#                 ticket = Ticket.objects.get(ticket_id=ticket_id)
+#                 ticket_ownership = TicketOwnership.objects.get(ticket=ticket)
                 
-                # DB에서 ticket 정보 체크
-                if ticket_ownership.ticket_status == 'completed':
-                    async_to_sync(channel_layer.group_send)(
-                        group_name,
-                        {
-                            'type': 'entry_result',
-                            "success": False,
-                            "message": "사용 완료된 티켓입니다."
-                        }
-                    )
-                else:
-                    # entry start 신호 보내서 본인인증 시작
-                    async_to_sync(channel_layer.group_send)(
-                        group_name,
-                        {
-                            'type': 'entry_start_send', # ticket/consumers.py - GateConsumer 클래스 - entry_start_send 함수로 연결됨
-                            'ticket_id': ticket_id,
-                        }
-                    )
+#                 # DB에서 ticket 정보 체크
+#                 if ticket_ownership.ticket_status == 'completed':
+#                     async_to_sync(channel_layer.group_send)(
+#                         group_name,
+#                         {
+#                             'type': 'entry_result',
+#                             "success": False,
+#                             "message": "사용 완료된 티켓입니다."
+#                         }
+#                     )
+#                 else:
+#                     # entry start 신호 보내서 본인인증 시작
+#                     async_to_sync(channel_layer.group_send)(
+#                         group_name,
+#                         {
+#                             'type': 'entry_start_send', # ticket/consumers.py - GateConsumer 클래스 - entry_start_send 함수로 연결됨
+#                             'ticket_id': ticket_id,
+#                         }
+#                     )
                 
-            except (Ticket.DoesNotExist, TicketOwnership.DoesNotExist):
-                async_to_sync(channel_layer.group_send)(
-                    group_name,
-                    {
-                        'type': 'entry_result',
-                        "success": False,
-                        "message": "존재하지 않는 티켓입니다."
-                    }
-                )
+#             except (Ticket.DoesNotExist, TicketOwnership.DoesNotExist):
+#                 async_to_sync(channel_layer.group_send)(
+#                     group_name,
+#                     {
+#                         'type': 'entry_result',
+#                         "success": False,
+#                         "message": "존재하지 않는 티켓입니다."
+#                     }
+#                 )
             
-            return Response({
-                "message": "게이트 모니터에서 본인인증 단계를 시작했습니다."
-            }, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+#             return Response({
+#                 "message": "게이트 모니터에서 본인인증 단계를 시작했습니다."
+#             }, status=status.HTTP_200_OK)
+#         except Exception as e:
+#             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
 from .utils import generate_nonce
 class EntryNonceView(views.APIView):
@@ -792,3 +801,157 @@ class EntryNonceView(views.APIView):
         return Response({
             "nonce": generate_nonce()
         }, status=status.HTTP_200_OK)
+
+################## 결제 PG사 연결 #######################
+from dataclasses import dataclass, asdict
+import portone_server_sdk as portone
+
+portone_client = portone.PaymentClient(secret=os.environ["V2_API_SECRET"])
+
+@dataclass
+class PaymentTarget:
+    payment_number: str # 주문번호
+    name: str # 주문명
+    price: int
+    currency: portone.common.Currency # 화폐
+
+
+class TicketPaymentTargetView(views.APIView):
+    permission_classes = [IsAuthenticated]
+    """
+    결제 대상 정보 요청 API (티켓 예매)
+    
+    - 결제 전 호출됨. 결제 후에는 티켓발행API 호출
+    - 양도 이행 시 TicketPaymentTargetView 대신 TransferPaymentTargetView 이용
+    """
+    @swagger_auto_schema(
+        request_body=TicketPaymentTargetSerializer
+    )
+    def post(self, request):
+        serializer = TicketPaymentTargetSerializer(data=request.data)
+        
+        # 입력값 검증
+        if not serializer.is_valid():
+            return Response({
+                "error": "유효하지 않은 입력값입니다.",
+                "details": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        data = serializer.validated_data
+
+        try:
+            user = data['user']
+            seat = data['seat']
+            session = data['performance_session']
+        except KeyError as e:
+            return Response({
+                "error": f"필수 데이터 누락: {str(e)}"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        # name 구하기
+        performance_title = session.performance.title
+        seat_zone = seat.seat_zone
+        seat_number = seat.seat_number
+        payment_name = f'[티켓] {performance_title} - {seat_zone}구역 {seat_number}'
+        
+        # 나머지 정보 구하기
+        payment_number = generate_payment_number() # 주문번호
+        price = seat.seat_pricing.price
+        currency = "KRW"
+        
+        # 반환
+        payment_target = PaymentTarget(payment_number, payment_name, price, currency)
+        return Response(asdict(payment_target), status=status.HTTP_200_OK)
+
+
+def generate_payment_number():
+    timestamp = datetime.now().strftime('%y%m%d%H%M%S')
+    random_part = ''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ', k=8)) # 혼동되기 쉬운 I, O 제외
+    payment_number = timestamp + random_part
+    return payment_number
+
+
+def sync_payment(payment_number):
+    try:
+        payment = Payment.objects.get(payment_number=payment_number)
+    except Payment.DoesNotExist:
+        payment = Payment.objects.create(
+            payment_number = payment_number,
+            status='in_progress'
+        )
+    
+    try:
+        actual_payment = portone_client.get_payment(payment_id=payment_number)
+    except portone.payment.GetPaymentError:
+        return None
+    
+    if isinstance(actual_payment, portone.payment.PaidPayment):
+        is_verified, custom_data = verify_payment(actual_payment)
+        if not is_verified:
+            print("결제 검증 실패")
+            return None
+        
+        # 구매번호 제외 나머지 결제 정보 업데이트
+        payment.price = custom_data["price"]
+        payment.paid_at = actual_payment.paid_at
+        payment.method = get_payment_method(actual_payment)
+        # 상태 업데이트
+        if payment.status == "completed":
+            return payment
+        payment.status = "completed"
+        payment.save()
+        
+        print("결제 성공")
+        # print("actual_payment: ", actual_payment)
+    else:
+        return None
+    return payment
+
+
+def verify_payment(actual_payment):
+    # if actual_payment.channel.type != "LIVE": # 테스트 연결이라 "TEST"
+    #     return False
+    if actual_payment.custom_data is None:
+        return False, None
+    custom_data = json.loads(actual_payment.custom_data)
+    
+    required_keys = ["name", "price", "currency"]
+    if not all(key in custom_data for key in required_keys):
+        return False, None
+    is_verified = (
+        actual_payment.order_name == custom_data["name"]
+        and actual_payment.amount.total == custom_data["price"]
+        and actual_payment.currency == custom_data["currency"]
+    )
+    return is_verified, custom_data
+
+
+def get_payment_method(actual_payment):
+    method = actual_payment.method
+    
+    # method_info 구하기
+    if hasattr(method, 'provider'):  # PaymentMethodEasyPay
+        method_info = {
+            'type': 'easy_pay',
+            'provider': method.provider,  # 'NAVERPAY'
+            'card_issuer': method.easy_pay_method.card.issuer if hasattr(method.easy_pay_method, 'card') else None # 'SHINHAN_CARD'
+        }
+    elif hasattr(method, 'card'):  # PaymentMethodCard
+        method_info = {
+            'type': 'card',
+            'provider': None,
+            'card_issuer': method.card.issuer  # 'SHINHAN_CARD'
+        }
+    else:
+        return None # 가상계좌 등은 아직 구현 X
+    
+    # DB에 저장할 문자열로 가공
+    easy_pay_provider = method_info['provider']
+    card_issuer = method_info['card_issuer']
+    if easy_pay_provider:
+        if card_issuer != None:
+            return f'{easy_pay_provider} ({card_issuer})'
+        else:
+            return easy_pay_provider
+    else:
+        return card_issuer

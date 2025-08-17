@@ -157,3 +157,18 @@ class PhoneVerification(models.Model):
 
     def is_valid(self, code):
         return self.code == code and timezone.now() <= self.expires_at
+
+
+class Inquiry(models.Model):
+    inquiry_id = models.AutoField(primary_key=True, db_column='inquiry_id')
+    
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='inquiries')
+    inquiry_title = inquiry_title = models.CharField(max_length=200, null=True, blank=True) # 문의 제목
+    inquiry_contents = models.TextField() # 문의 내용
+    created_at = models.DateTimeField(default=timezone.now)
+    
+    class Meta:
+        db_table = 'inquiries'
+
+    def __str__(self):
+        return f"{self.inquiry_id} - user: {self.user.user_id}"

@@ -17,6 +17,9 @@ from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from ticket.blockchain_service import transfer_ticket_process
 import os
+from dataclasses import dataclass, asdict
+from ticket.views import portone_client, PaymentTarget, generate_payment_number, sync_payment
+
 # Create your views here.
 def create_unique_code():
     """16자리 대문자 알파벳 고유번호 생성"""
@@ -241,7 +244,7 @@ class MyRegisteredTransferTicketView(views.APIView):
         
         now = timezone.now()
         transfer_tickets = TransferTicket.objects.filter(
-            ticket__user = user_id
+            from_user = user_id
         )
         
         # 기간 입력된 경우 추가 필터링
@@ -300,12 +303,14 @@ class TransferTicketRegisterView(views.APIView):
         request_body=openapi.Schema(
             type=openapi.TYPE_OBJECT,
             properties={
+                "user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
                 "ticket_id": openapi.Schema(type=openapi.TYPE_STRING),
                 "is_public_transfer": openapi.Schema(type=openapi.TYPE_BOOLEAN),
                 "transfer_ticket_price": openapi.Schema(type=openapi.TYPE_INTEGER),
             },
-            required=["ticket_id", "is_public_transfer"],
+            required=["user_id", "ticket_id", "is_public_transfer"],
             example={
+                "user_id": 3,
                 "ticket_id": "1",
                 "is_public_transfer": True,
                 "transfer_ticket_price": None
@@ -313,11 +318,12 @@ class TransferTicketRegisterView(views.APIView):
         )
     )
     def post(self, request, format=None):
+        user_id = request.data.get('user_id')
         ticket_id = request.data.get('ticket_id')
         is_public_transfer = request.data.get('is_public_transfer')
         transfer_ticket_price = request.data.get('transfer_ticket_price')
     
-        ticket_ownership = get_object_or_404(TicketOwnership, ticket=ticket_id)
+        ticket_ownership = get_object_or_404(TicketOwnership, user=user_id, ticket=ticket_id)
         ticket = ticket_ownership.ticket
         
         if not transfer_ticket_price: # 양도 가격 입력X면 정가로 세팅
@@ -470,14 +476,16 @@ class TransferTicketProcessView(views.APIView):
             properties={
                 "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
                 "buyer_user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "payment_number": openapi.Schema(type=openapi.TYPE_STRING),
             },
-            required=["transfer_ticket_id", "buyer_user_id"],
-            example={"transfer_ticket_id":1, "buyer_user_id":1}
+            required=["transfer_ticket_id", "buyer_user_id", "payment_number"],
+            example={"transfer_ticket_id":1, "buyer_user_id":1, "payment_number": "250817025955XDNRRRET"}
         )
     )
     def post(self, request, format=None):
         transfer_ticket_id = request.data.get('transfer_ticket_id')
         buyer_user_id = request.data.get('buyer_user_id')
+        payment_number = request.data.get('payment_number')
         
         transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
         ticket = transfer_ticket.ticket
@@ -485,14 +493,11 @@ class TransferTicketProcessView(views.APIView):
         old_ticket_ownership = transfer_ticket.ticket_ownership
         
         buyer = get_object_or_404(User, user_id=buyer_user_id)
-    
-        # 데이터는 있으나 양도 불가능한 경우 403_FORBIDDEN 반환
-        if transfer_ticket.transfer_status != "pending":
-            return Response({"error": f"양도 상태 - {transfer_ticket.transfer_status}"}, status=status.HTTP_403_FORBIDDEN)
-        if seller == buyer:
-            return Response({"error": "구매자(양수자)는 판매자(양도자)와 달라야 함"}, status=status.HTTP_403_FORBIDDEN)
-        if TicketOwnership.objects.filter(user=buyer, ticket__performance_session=ticket.performance_session).exists():
-            return Response({"error": "1인 1티켓만 가능"}, status=status.HTTP_403_FORBIDDEN)
+
+        # 결제 검증
+        payment = sync_payment(payment_number)
+        if payment is None:
+            return Response({"error": "결제 동기화에 실패했습니다."}, status=status.HTTP_400_BAD_REQUEST)
         
         # DB 업데이트
         # 기존 티켓 소유권 비활성화
@@ -502,16 +507,18 @@ class TransferTicketProcessView(views.APIView):
             payment_type='sell_transfer_ticket',
             payment = old_ticket_ownership.payment
         )
-        old_ticket_ownership.delete() # transfer_ticket.ticket_ownership = null (SET_NULL)
+        old_ticket_ownership.delete()
         
         # 새 티켓 소유권 생성
         new_ticket_ownership = TicketOwnership.objects.create(
             ticket=ticket,
             user=buyer,
-            payment_type='buy_transfer_ticket'
+            payment_type='buy_transfer_ticket',
+            payment=payment
         )
     
         # 양도 완료
+        transfer_ticket.ticket_ownership = None
         transfer_ticket.to_user = buyer
         transfer_ticket.transfer_status = 'completed'
         transfer_ticket.finished_datetime = timezone.now()
@@ -520,3 +527,57 @@ class TransferTicketProcessView(views.APIView):
         serializer = TransferTicketProcessSerializer(transfer_ticket)
         data = serializer.data
         return Response(data, status=status.HTTP_200_OK)
+
+
+class TransferPaymentTargetView(views.APIView):
+    permission_classes = [IsAuthenticated]
+    """
+    결제 대상 정보 요청 API (양도 이행)
+    
+    - 결제 전 호출됨. 결제 후에는 양도 이행 API 호출
+    - 티켓 발행 시 TransferPaymentTargetView 대신 TicketPaymentTargetView 이용
+    """
+    @swagger_auto_schema(
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            properties={
+                "transfer_ticket_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+                "buyer_user_id": openapi.Schema(type=openapi.TYPE_INTEGER),
+            },
+            required=["transfer_ticket_id", "buyer_user_id"],
+            example={"transfer_ticket_id":1, "buyer_user_id":1}
+        )
+    )
+    def post(self, request):
+        transfer_ticket_id = request.data.get('transfer_ticket_id')
+        buyer_user_id = request.data.get('buyer_user_id')
+        transfer_ticket = get_object_or_404(TransferTicket, transfer_ticket_id=transfer_ticket_id)
+        ticket = transfer_ticket.ticket
+        seller = transfer_ticket.from_user
+        
+        buyer = get_object_or_404(User, user_id=buyer_user_id)
+        
+        # 입력값 검증: 데이터는 있으나 양도 불가능한 경우 403_FORBIDDEN 반환
+        if transfer_ticket.transfer_status != "pending":
+            return Response({"error": f"양도 상태 - {transfer_ticket.transfer_status}"}, status=status.HTTP_403_FORBIDDEN)
+        if seller == buyer:
+            return Response({"error": "구매자(양수자)는 판매자(양도자)와 달라야 함"}, status=status.HTTP_403_FORBIDDEN)
+        if TicketOwnership.objects.filter(user=buyer, ticket__performance_session=ticket.performance_session).exists():
+            return Response({"error": "1인 1티켓만 가능"}, status=status.HTTP_403_FORBIDDEN)
+        
+        session = ticket.performance_session
+        seat = ticket.seat
+        # name 구하기
+        performance_title = session.performance.title
+        seat_zone = seat.seat_zone
+        seat_number = seat.seat_number
+        payment_name = f'[양도] {performance_title} - {seat_zone}구역 {seat_number}'
+        
+        # 나머지 정보 구하기
+        payment_number = generate_payment_number() # 주문번호
+        price = transfer_ticket.transfer_ticket_price * 1.1 # 양수자 수수료 10%
+        currency = "KRW"
+        
+        # 반환
+        payment_target = PaymentTarget(payment_number, payment_name, price, currency)
+        return Response(asdict(payment_target), status=status.HTTP_200_OK)
