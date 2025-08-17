@@ -886,3 +886,19 @@ class DIDAuthEntryView(views.APIView):
         return Response({
             "message": "entry approved",
         })
+
+class UserAgreementView(views.APIView):
+    permission_classes = [IsAuthenticated]
+    @swagger_auto_schema(
+        request_body=UserAgreementSerializer,
+        responses={
+            200: openapi.Response(description="VC 추가 동의 성공"),
+            400: openapi.Response(description="잘못된 요청")
+        }
+    )
+    def post(self, request):
+        serializer = UserAgreementSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({"success": True}, status=status.HTTP_200_OK)
+        return Response({"success": False}, status=status.HTTP_400_BAD_REQUEST)

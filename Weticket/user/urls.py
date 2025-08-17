@@ -32,6 +32,8 @@ urlpatterns = [
     path('find-password/', FindPasswordView.as_view(), name='find-password'),
     path('verify-password/', VerifyPasswordView.as_view(), name='verify-password'),
     path('reset-password/', ResetPasswordView.as_view(), name='reset-password'),
+
+    path('vc-agreement/', UserAgreementView.as_view(), name='vc-agreement'),
       
    path('identity-verification-level/', IdentityVerificationLevelView.as_view(), name='identity-verification-level'),
    path('identity-verification-record/', IdentityVerificationRecordView.as_view(), name='identity-verification-record'),

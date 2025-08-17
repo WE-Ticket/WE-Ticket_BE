@@ -32,7 +32,7 @@ class Performance(models.Model):
     venue_location = models.CharField(max_length=300)
 
     main_image = models.URLField(blank=True, null=True)
-    detail_image = models.URLField(blank=True, null=True)
+    detail_images = models.JSONField(default=list, blank=True)
 
 
     performer = models.ForeignKey(
@@ -62,8 +62,11 @@ class Performance(models.Model):
     def save(self, *args, **kwargs):
         if isinstance(self.main_image, bytes):
             self.main_image = self.main_image.decode('utf-8')
-        if isinstance(self.detail_image, bytes):
-            self.detail_image = self.detail_image.decode('utf-8')
+        if isinstance(self.detail_images, list):
+            self.detail_images = [
+                img.decode('utf-8') if isinstance(img, bytes) else img
+                for img in self.detail_images
+            ]
         super().save(*args, **kwargs)
 
     class Meta:
