@@ -101,7 +101,7 @@ class PerformanceDetailSerializer(serializers.ModelSerializer):
             'age_rating',
             'genre',
             'tags',
-            'detail_image',
+            'detail_images',
             'is_ticket_open',
             'is_sold_out',
             'ticket_open_datetime',
