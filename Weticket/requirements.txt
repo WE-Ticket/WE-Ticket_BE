@@ -12,8 +12,8 @@ PyYAML==6.0.1
 web3
 python-dotenv
 djangorestframework-simplejwt
-channels
-daphne
+# channels
+# daphne
 cryptography
 base58
 cbor2
