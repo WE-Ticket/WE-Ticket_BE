@@ -15,7 +15,6 @@ import random
 from django.utils.dateparse import parse_date
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
-from ticket.blockchain_service import transfer_ticket_process
 import os
 from dataclasses import dataclass, asdict
 from ticket.views import portone_client, PaymentTarget, generate_payment_number, sync_payment
