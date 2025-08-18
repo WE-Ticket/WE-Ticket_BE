@@ -14,7 +14,7 @@ from drf_yasg import openapi
 from django.db.models import Case, When, Value, CharField, IntegerField, Exists, OuterRef, Subquery
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from .blockchain_service import mint_ticket, get_did_by_token_id
+from .blockchain_service import mint_ticket
 import time
 import os
 from dotenv import load_dotenv
@@ -210,13 +210,12 @@ class TicketCreateView(views.APIView):
             return Response({"error": "결제 동기화에 실패했습니다."}, status=status.HTTP_400_BAD_REQUEST)
 
         # 티켓 발행
-        did = user.did
         performance_id = session.performance.performance_id
         session_id = session.performance_session_id
+        seat_grade = seat.seat_pricing.seat_grade
+        seat_zone = seat.seat_zone
         seat_number = seat.seat_number
         seat_id = seat.seat_id
-        auth_level = user.verification_level
-        public_key = "TEMP_PUBLIC_KEY"
         auth_timestamp_ts = int(user.last_verification_datetime.timestamp()) if user.last_verification_datetime else 0
 
         # 트랜잭션 없이 먼저 상태 확인
@@ -264,14 +263,13 @@ class TicketCreateView(views.APIView):
 
             try:
                 tx_hash, token_id = mint_ticket(
-                    did,
                     performance_id,
                     session_id,
+                    seat_grade,
+                    seat_zone,
                     seat_number,
                     price,
                     datetime_ts,
-                    auth_level,
-                    public_key,
                     auth_timestamp_ts,
                 )
             except Exception as e:
@@ -328,16 +326,15 @@ class TicketCreateView(views.APIView):
             }, status=status.HTTP_201_CREATED)    
 class TicketMintCallbackView(views.APIView):
     """
-    블록체인에서 티켓 발행 완료 후 tokenId, tx hash, DID를 콜백으로 전달받는 API
+    블록체인에서 티켓 발행 완료 후 tokenId, tx hash를 콜백으로 전달받는 API
     """
     def post(self, request):
         token_id = request.data.get("token_id")
         tx_hash = request.data.get("transaction_hash")
-        did = request.data.get("did")
 
-        if not token_id or not tx_hash or not did:
+        if not token_id or not tx_hash:
             return Response(
-                {"error": "token_id, transaction_hash, did가 모두 필요합니다."},
+                {"error": "token_id, transaction_hash가 모두 필요합니다."},
                 status=status.HTTP_400_BAD_REQUEST
             )
         try:

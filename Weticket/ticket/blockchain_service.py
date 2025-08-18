@@ -33,14 +33,14 @@ contract = w3.eth.contract(address=w3.to_checksum_address(NFT_CONTRACT_ADDRESS),
 class TicketInfo:
     concertId: int
     sessionId: int
+    seatGrade: str
+    seatZone: str
     seatNumber: str
     price: int
     datetime: int
     issueTimestamp: int
     isTransferable: bool
     isUsed: bool
-    currentOwnerDID: str
-    authLevel: str
 
 
 nonce_lock = threading.Lock()
@@ -57,7 +57,7 @@ def get_next_nonce(w3, account_address):
         return current_nonce
 
 
-def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts, auth_level, public_key, auth_timestamp_ts):
+def mint_ticket(performance_id, session_id, seat_grade, seat_zone, seat_number, price, datetime_ts, auth_timestamp_ts):
     """
     NFT 티켓 minting 함수
     :param to_address: NFT 받을 지갑 주소 (유저 주소)
@@ -67,10 +67,10 @@ def mint_ticket(did, performance_id, session_id, seat_number, price, datetime_ts
     try:
         nonce = get_next_nonce(w3, account.address)
         txn = contract.functions.mintTicket(
-            did, performance_id, session_id, seat_number,
-            price, datetime_ts, auth_level,
-            public_key, auth_timestamp_ts
+            performance_id, session_id, seat_grade, seat_zone, seat_number,
+            price, datetime_ts, auth_timestamp_ts
         ).build_transaction({
+            'from': account.address,
             'nonce': nonce,
         })
 
@@ -127,40 +127,7 @@ def get_token_uri(token_id: int):
     except Exception as e:
         raise e
 
-
-def transfer_ticket_process(token_id, from_did, to_did, to_address):
-    """
-    NFT 토큰 전송 함수
-    :param from_address: 보내는 사람 주소 (내 지갑)
-    :param to_address: 받는 사람 주소
-    :param token_id: 토큰 아이디
-    :return: 트랜잭션 해시
-    """
-    try:
-        nonce = w3.eth.get_transaction_count(account.address)
-        txn = contract.functions.transferTicket( 
-            token_id,      # 토큰 ID
-            from_did,      # 이전 소유자 DID
-            to_did,        # 새 소유자 DID  
-            to_address     # 새 소유자 지갑 주소
-            ).build_transaction({
-            'chainId': 11155111,
-            'gas': 500000,
-            'gasPrice': w3.to_wei('20', 'gwei'),
-            'nonce': nonce,
-        })
-        signed_txn = w3.eth.account.sign_transaction(txn, private_key=PRIVATE_KEY)
-        tx_hash = w3.eth.send_raw_transaction(signed_txn.raw_transaction)
-
-        receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
-        if receipt.status != 1:
-            raise Exception("Transaction failed")
-
-        return tx_hash.hex()
-    except Exception as e:
-        raise e
-
-def get_did_by_token_id(token_id):
+def get_token_uri(token_id):
     """
     NFT 토큰 소유자의 DID를 불러오는 함수
     """
