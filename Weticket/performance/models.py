@@ -119,12 +119,27 @@ class Seat(models.Model):
         ('2', '구역 2'),
         ('3', '구역 3'),
         ('4', '구역 4'),
+        ('5', '구역 5'),
+        ('6', '구역 6'),
+        ('7', '구역 7'),
+        ('8', '구역 8'),
+        ('9', '구역 9'),
+        ('10', '구역 10'),
+        ('11', '구역 11'),
+        ('12', '구역 12'),
+        ('13', '구역 13'),
+        ('14', '구역 14'),
+        ('15', '구역 15'),
+        ('F1', '구역 F1'),
+        ('F2', '구역 F2'),
+        ('F3', '구역 F3'),
+        ('F4', '구역 F4'),
     ]
-    # A1 ~ F10까지 좌석 번호
+    # A1 ~ H15까지 좌석 번호
     SEAT_NUMBER_CHOICES = [
         (f"{row}{col}", f"{row}{col}")
-        for row in "ABCDEF"
-        for col in range(1, 11)
+        for row in "ABCDEFGH"
+        for col in range(1, 16)
     ]
     seat_id = models.AutoField(primary_key=True, db_column='seat_id')
     performance_session = models.ForeignKey(
@@ -142,7 +157,7 @@ class Seat(models.Model):
     seat_zone = models.CharField(
         max_length=10,
         choices=SEAT_ZONE_CHOICES,
-        default='1'  # 기본값은 구역 1
+        default='1'
     )
     seat_number = models.CharField(
         max_length=3,
