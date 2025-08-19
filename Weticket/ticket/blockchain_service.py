@@ -6,12 +6,12 @@ from dotenv import load_dotenv
 import threading
 load_dotenv()
 # 환경 변수에서 값 가져오기
-SEPOLIA_URL = os.getenv("SEPOLIA_URL")
+CHAIN_URL = os.getenv("CHAIN_URL")
 PRIVATE_KEY = os.getenv("PRIVATE_KEY")
 NFT_CONTRACT_ADDRESS = os.getenv("NFT_CONTRACT_ADDRESS")
 
 # web3 인스턴스 생성
-w3 = Web3(Web3.HTTPProvider(SEPOLIA_URL))
+w3 = Web3(Web3.HTTPProvider(CHAIN_URL))
 
 # 지갑 주소 (개인키로부터)
 account = w3.eth.account.from_key(PRIVATE_KEY)
