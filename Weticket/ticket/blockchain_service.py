@@ -72,6 +72,8 @@ def mint_ticket(performance_id, session_id, seat_grade, seat_zone, seat_number, 
         ).build_transaction({
             'from': account.address,
             'nonce': nonce,
+            'gas': 500000,
+            'gasPrice': w3.to_wei('20', 'gwei')
         })
 
         print("txn", txn)
