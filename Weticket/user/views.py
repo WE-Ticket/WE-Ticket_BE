@@ -878,7 +878,9 @@ class DIDAuthEntryView(views.APIView):
         
         # 아래 try-except 필요 없으면 post 함수 내에서 ticket_id = request.data.get("ticket_id") 줄 삭제
         try:
-            TicketOwnership.objects.get(ticket__ticket_id=ticket_id,user=user)
+            ticket_ownership = TicketOwnership.objects.get(ticket__ticket_id=ticket_id,user=user)
+            ticket_ownership.ticket_status = "completed"
+            ticket_ownership.save()
         except TicketOwnership.DoesNotExist:
             return Response({"error": f"Ticket with id '{ticket_id}' is not owned by user with id '{user_id}'."}, status=404)
 
