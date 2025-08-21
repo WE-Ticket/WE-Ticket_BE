@@ -797,14 +797,8 @@ class RegisterDIDView(views.APIView):
         # DB 최종 저장
         user.did = did
         user.public_key = doc_public_key_multibase
+        user.verification_level = 'general'
         user.save()
-
-        try:
-            update_verification_level(user_id)
-            print(f"[DEBUG] 7/7: 사용자(id:{user_id})의 인증 레벨 업데이트 성공.")
-        except Exception as e:
-            # 후속 처리 실패가 전체 트랜잭션에 영향을 주지 않도록 로그만 남김
-            print(f"[ERROR] 사용자 인증 레벨 업데이트 실패: {e}")
 
         return Response({
             "message": "DID registered successfully",
