@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 from dotenv import load_dotenv
 import threading
+import requests
 load_dotenv()
 # 환경 변수에서 값 가져오기
 CHAIN_URL = os.getenv("CHAIN_URL")
@@ -56,15 +57,15 @@ def get_next_nonce(w3, account_address):
             current_nonce += 1
         return current_nonce
 
-
 def mint_ticket(performance_id, session_id, seat_grade, seat_zone, seat_number, price, datetime_ts, auth_timestamp_ts):
     """
-    NFT 티켓 minting 함수
-    :param to_address: NFT 받을 지갑 주소 (유저 주소)
-    :param token_uri: NFT 메타데이터 URI -> 원래는 메타데이터 uri로 관리하는게 최적화된 상태긴 한데, 현재 sol 파일은 그냥 값을 입력하고 있음
-    :return: 트랜잭션 해시 (str)
+    NFT 티켓 minting 함수 (Omnione RPC 버전)
+    :return: tx_hash, token_id
     """
+    global current_nonce
+
     try:
+        # 1. 트랜잭션 생성
         nonce = get_next_nonce(w3, account.address)
         txn = contract.functions.mintTicket(
             performance_id, session_id, seat_grade, seat_zone, seat_number,
@@ -73,30 +74,37 @@ def mint_ticket(performance_id, session_id, seat_grade, seat_zone, seat_number, 
             'from': account.address,
             'nonce': nonce,
             'gas': 500000,
-            'gasPrice': w3.to_wei('20', 'gwei')
+            'gasPrice': 0,
+            'value': 0
         })
 
-        print("txn", txn)
-
+        # 2. 트랜잭션 서명
         signed_txn = w3.eth.account.sign_transaction(txn, private_key=PRIVATE_KEY)
-        tx_hash = w3.eth.send_raw_transaction(signed_txn.raw_transaction)
+        signed_tx_hex = signed_txn.raw_transaction.hex()
 
+        # 3. Omnione RPC로 전송
+        payload = {
+            "jsonrpc": "2.0",
+            "method": "eth_sendRawTransaction",
+            "params": [signed_tx_hex],
+            "id": 1
+        }
+
+        response = requests.post(CHAIN_URL, json=payload)
+        result = response.json()
+
+        if "error" in result:
+            raise Exception(f"Transaction failed: {result['error']}")
+
+        tx_hash = result.get("result")
+        print(f"Transaction sent, tx_hash: {tx_hash}")
+
+        # 4. 영수증 확인 (옵션: Besu RPC에서 확인)
         receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
-        print(receipt.logs)
         if receipt.status != 1:
             raise Exception("Transaction failed")
 
-        # 이벤트 ABI 찾기
-        event_abi = None
-        for item in contract_abi:
-            if item.get("name") == "TicketMinted" and item.get("type") == "event":
-                event_abi = item
-                break
-
-        if event_abi is None:
-            raise Exception("TicketMinted 이벤트 ABI를 찾을 수 없습니다")
-
-        # 이벤트 로그 디코딩
+        # 5. 이벤트 로그 디코딩
         logs = contract.events.TicketMinted().process_receipt(receipt)
         if not logs:
             raise Exception("TicketMinted 이벤트 로그가 없습니다")
@@ -104,17 +112,17 @@ def mint_ticket(performance_id, session_id, seat_grade, seat_zone, seat_number, 
         token_id = logs[0]['args']['tokenId']
         print(f"디코딩된 tokenId: {token_id}")
 
-        return tx_hash.hex(), token_id
+        return tx_hash, token_id
 
-    
     except Exception as e:
         import traceback
         error_message = traceback.format_exc()
-        global current_nonce
+        print("=== mint_ticket ERROR ===")
+        print(error_message)
+        # nonce 초기화
         with nonce_lock:
             current_nonce = None
-        print("=== mint_ticket ERROR ===")
-        raise Exception(f"Transaction failed")
+        raise Exception("Transaction failed")
 
 
 def get_token_uri(token_id: int):

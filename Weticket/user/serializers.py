@@ -11,17 +11,17 @@ from rest_framework_simplejwt.tokens import RefreshToken
 import uuid
 
 class UserAgreementSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField()
     term_type = serializers.CharField(max_length=50)
+    agreed = serializers.BooleanField()
     agreed_at = serializers.DateField(required=False)
 
     def create(self, validated_data):
-        user = User.objects.get(pk=validated_data["user_id"])
+        user = self.context["user"]
         agreement, _ = UserAgreement.objects.update_or_create(
             user=user,
             term_type=validated_data["term_type"],
             defaults={
-                "agreed": True,
+                "agreed": validated_data.get("agreed", True),
                 "agreed_at": timezone.now().date()
             }
         )

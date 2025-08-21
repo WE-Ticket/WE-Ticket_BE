@@ -24,6 +24,8 @@ import random
 # from channels.layers import get_channel_layer
 # from asgiref.sync import async_to_sync
 from django.db import transaction
+from threading import Thread
+from django_q.tasks import async_task
 
 load_dotenv()
 # Create your views here.
@@ -262,33 +264,10 @@ class TicketCreateView(views.APIView):
                 seat.save() 
 
             try:
-                tx_hash, token_id = mint_ticket(
-                    performance_id,
-                    session_id,
-                    seat_grade,
-                    seat_zone,
-                    seat_number,
-                    price,
-                    datetime_ts,
-                    auth_timestamp_ts,
-                )
-            except Exception as e:
-                # 민팅 실패 시 트랜잭션이 롤백되어 좌석 점유가 자동으로 해제
-                import traceback
-                error_message = traceback.format_exc()
-                error_lines = error_message.splitlines()
-                return Response({
-                    "error": "NFT 발행 실패",
-                    "details": error_lines
-                }, status=status.HTTP_400_BAD_REQUEST)
-
-            try:
                 ticket = Ticket.objects.create(
                     performance_session=session,
                     seat=seat,
-                    transaction_hash=tx_hash,
-                    nft_token_id=token_id,
-                    nft_status='issued'
+                    nft_status='pending'
                 )
                 ticket_ownership = TicketOwnership.objects.create(
                     ticket=ticket,
@@ -303,14 +282,9 @@ class TicketCreateView(views.APIView):
                     "error": "티켓 DB 저장 실패",
                     "details": str(e)
                 }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        except Exception as e:
-            return Response({"error": "티켓 발행 중 오류가 발생했습니다.", "details": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-        return Response({
+            
+            response_data = {
                 "ticket_id": ticket.ticket_id,
-                "nft_status": ticket.nft_status,
-                "transaction_hash": ticket.transaction_hash,
-                "nft_token_id": ticket.nft_token_id,
                 "performance_title": session.performance.title,
                 "performer_name": session.performance.performer.performer_name,
                 "session_datetime": session.session_datetime.strftime("%Y-%m-%d %H:%M:%S"),
@@ -318,12 +292,29 @@ class TicketCreateView(views.APIView):
                 "seat_zone": seat.seat_zone,
                 "seat_row": row,
                 "seat_column": col,
-                "seat_grade": seat.seat_pricing.seat_grade,
-                "contract_address": os.getenv("NFT_CONTRACT_ADDRESS"),
-                "blockchain_network": "sepolia",
-                "issued_at": localtime(timezone.now()).strftime("%Y-%m-%d %H:%M:%S"),
-                "verification_level": user.verification_level
-            }, status=status.HTTP_201_CREATED)    
+                "seat_grade": seat.seat_pricing.seat_grade
+            }
+        except Exception as e:
+            return Response({
+                "error": "티켓 DB 생성 중 오류 발생",
+                "details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+        async_task(
+        'ticket.tasks.mint_ticket_task',
+        ticket.ticket_id,
+        performance_id,
+        session_id,
+        seat_grade,
+        seat_zone,
+        seat_number,
+        price,
+        datetime_ts,
+        auth_timestamp_ts
+        )
+
+
+        return Response(response_data, status=status.HTTP_201_CREATED)
 class TicketMintCallbackView(views.APIView):
     """
     블록체인에서 티켓 발행 완료 후 tokenId, tx hash를 콜백으로 전달받는 API

@@ -797,14 +797,8 @@ class RegisterDIDView(views.APIView):
         # DB 최종 저장
         user.did = did
         user.public_key = doc_public_key_multibase
+        user.verification_level = 'general'
         user.save()
-
-        try:
-            update_verification_level(user_id)
-            print(f"[DEBUG] 7/7: 사용자(id:{user_id})의 인증 레벨 업데이트 성공.")
-        except Exception as e:
-            # 후속 처리 실패가 전체 트랜잭션에 영향을 주지 않도록 로그만 남김
-            print(f"[ERROR] 사용자 인증 레벨 업데이트 실패: {e}")
 
         return Response({
             "message": "DID registered successfully",
@@ -878,7 +872,9 @@ class DIDAuthEntryView(views.APIView):
         
         # 아래 try-except 필요 없으면 post 함수 내에서 ticket_id = request.data.get("ticket_id") 줄 삭제
         try:
-            TicketOwnership.objects.get(ticket__ticket_id=ticket_id,user=user)
+            ticket_ownership = TicketOwnership.objects.get(ticket__ticket_id=ticket_id,user=user)
+            ticket_ownership.ticket_status = "completed"
+            ticket_ownership.save()
         except TicketOwnership.DoesNotExist:
             return Response({"error": f"Ticket with id '{ticket_id}' is not owned by user with id '{user_id}'."}, status=404)
 
@@ -928,7 +924,10 @@ class UserAgreementView(views.APIView):
         }
     )
     def post(self, request):
-        serializer = UserAgreementSerializer(data=request.data)
+        serializer = UserAgreementSerializer(
+            data=request.data,
+            context={"user": request.user}
+        )
         if serializer.is_valid():
             serializer.save()
             return Response({"success": True}, status=status.HTTP_200_OK)
