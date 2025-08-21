@@ -370,7 +370,7 @@ class AbstractPaymentInfoSerializer(AbstractTicketInfoSerializer):
     def get_payment_number(self, obj):
         return self._payment.payment_number if self._payment else None
     def get_price(self, obj):
-        return self._payment.payment_price if self._payment else None
+        return self._payment.price if self._payment else None
     def get_mothod(self, obj):
         return self._payment.method if self._payment else None
     def get_payment_datetime(self, obj):
