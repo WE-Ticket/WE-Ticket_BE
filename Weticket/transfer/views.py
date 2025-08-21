@@ -280,7 +280,8 @@ class MyTransferableTicketView(views.APIView):
         now = timezone.now()
         ticket_ownerships = TicketOwnership.objects.filter(
             user = user_id,
-            ticket__performance_session__session_datetime__gte = now
+            ticket__performance_session__session_datetime__gte = now,
+            transfer_ticket = None
         )
         
         # 기간 입력된 경우 추가 필터링
