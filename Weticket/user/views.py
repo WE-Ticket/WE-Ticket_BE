@@ -924,7 +924,10 @@ class UserAgreementView(views.APIView):
         }
     )
     def post(self, request):
-        serializer = UserAgreementSerializer(data=request.data)
+        serializer = UserAgreementSerializer(
+            data=request.data,
+            context={"user": request.user}
+        )
         if serializer.is_valid():
             serializer.save()
             return Response({"success": True}, status=status.HTTP_200_OK)
