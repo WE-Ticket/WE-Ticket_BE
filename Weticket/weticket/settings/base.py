@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',  # JWT 인증
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders', # CORS 정책
+    'django_q',  # Django Q (비동기 작업 큐)
 
     # 만든 앱 추가 
     'performance.apps.PerformanceConfig', 
@@ -95,7 +96,6 @@ REST_FRAMEWORK = {
         'user.authentication.SingleSessionAuthentication',
     ),
 }
-
 from datetime import timedelta
 
 SIMPLE_JWT = {
@@ -188,3 +188,18 @@ CORS_ORIGIN_WHITELIST = [
     "http://localhost:5500",
     "http://127.0.0.1:8000"
 ]
+
+Q_CLUSTER = {
+    'name': 'WE-Ticket',
+    'workers': 4,
+    'recycle': 500,
+    'timeout': 60,
+    'retry': 3600,
+    'queue_limit': 50,
+    'bulk': 10,
+    'redis': {
+        'host': os.getenv('REDIS_HOST', '127.0.0.1'),
+        'port': int(os.getenv('REDIS_PORT', '6379')),
+        'db': 0,
+    }
+}

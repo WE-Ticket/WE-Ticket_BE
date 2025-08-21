@@ -24,6 +24,8 @@ import random
 # from channels.layers import get_channel_layer
 # from asgiref.sync import async_to_sync
 from django.db import transaction
+from threading import Thread
+from django_q.tasks import async_task
 
 load_dotenv()
 # Create your views here.
@@ -298,20 +300,21 @@ class TicketCreateView(views.APIView):
                 "details": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
             
-        """mint_ticket_task.delay(
-            ticket.ticket_id,
-            performance_id,
-            session_id,
-            seat_grade,
-            seat_zone,
-            seat_number,
-            price,
-            datetime_ts,
-            auth_timestamp_ts
-        )"""
+        async_task(
+        'ticket.tasks.mint_ticket_task',
+        ticket.ticket_id,
+        performance_id,
+        session_id,
+        seat_grade,
+        seat_zone,
+        seat_number,
+        price,
+        datetime_ts,
+        auth_timestamp_ts
+        )
 
-        return Response(response_data, status=status.HTTP_201_CREATED) 
-        
+
+        return Response(response_data, status=status.HTTP_201_CREATED)
 class TicketMintCallbackView(views.APIView):
     """
     블록체인에서 티켓 발행 완료 후 tokenId, tx hash를 콜백으로 전달받는 API
