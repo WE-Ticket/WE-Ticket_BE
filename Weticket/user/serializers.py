@@ -27,6 +27,7 @@ class UserAgreementSerializer(serializers.Serializer):
         )
         return agreement
 
+
 class SignUpSerializer(serializers.ModelSerializer):
     agreements = UserAgreementSerializer(many=True)
 
