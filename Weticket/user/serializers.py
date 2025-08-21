@@ -11,12 +11,11 @@ from rest_framework_simplejwt.tokens import RefreshToken
 import uuid
 
 class UserAgreementSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField()
     term_type = serializers.CharField(max_length=50)
     agreed_at = serializers.DateField(required=False)
 
     def create(self, validated_data):
-        user = User.objects.get(pk=validated_data["user_id"])
+        user = self.context["user"] # 변경
         agreement, _ = UserAgreement.objects.update_or_create(
             user=user,
             term_type=validated_data["term_type"],
@@ -26,6 +25,7 @@ class UserAgreementSerializer(serializers.Serializer):
             }
         )
         return agreement
+
 
 class SignUpSerializer(serializers.ModelSerializer):
     agreements = UserAgreementSerializer(many=True)
