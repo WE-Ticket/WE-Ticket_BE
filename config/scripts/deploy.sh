@@ -40,10 +40,17 @@ echo "[INFO] run_expire_tickets.sh 실행 권한 적용 완료"
 VENV_DIR="/home/ubuntu/srv/ubuntu/Weticket/venv"
 cd /home/ubuntu/srv/ubuntu/Weticket || exit
 
-if [ ! -d "$VENV_DIR" ]; then
-    python3 -m venv "$VENV_DIR"
-    echo "[INFO] 가상환경 생성 완료"
+# 기존 venv 제거
+if [ -d "$VENV_DIR" ]; then
+    rm -rf "$VENV_DIR"
+    echo "[INFO] 기존 가상환경 삭제"
 fi
+
+# 새 가상환경 생성
+python3 -m venv "$VENV_DIR"
+echo "[INFO] 가상환경 생성 완료"
+
+# 활성화
 source "$VENV_DIR/bin/activate"
 
 pip install --upgrade pip
