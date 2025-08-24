@@ -1,7 +1,7 @@
 # performance/management/commands/expire_tickets.py
 from django.core.management.base import BaseCommand
 from django.utils import timezone
-from Weticket.ticket.models import TicketOwnership
+from ticket.models import TicketOwnership
 from performance.models import PerformanceSession
 import pytz
 

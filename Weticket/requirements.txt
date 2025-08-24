@@ -21,3 +21,4 @@ portone-server-sdk # PG사 연결 (포트원)
 django-cors-headers # CORS 정책
 redis
 django-q2
+pytz
