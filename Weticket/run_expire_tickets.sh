@@ -12,6 +12,6 @@ export PYTHONPATH=$(pwd)
 
 # expire_tickets 실행 및 로그 저장
 echo "[INFO] expire_tickets 실행"
-python3 manage.py expire_tickets
+/home/ubuntu/srv/ubuntu/Weticket/venv/bin/python manage.py expire_tickets
 
 echo "[INFO] 완료"
