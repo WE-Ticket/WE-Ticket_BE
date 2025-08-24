@@ -11,6 +11,6 @@ export DJANGO_SETTINGS_MODULE=weticket.settings.prod
 
 # expire_tickets 실행 및 로그 저장
 echo "[INFO] expire_tickets 실행"
-python manage.py expire_tickets >> logs/expire_tickets.log 2>&1
+python manage.py expire_tickets
 
 echo "[INFO] 완료"
