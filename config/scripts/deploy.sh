@@ -32,13 +32,6 @@ sudo docker rm -f web || true # compose 통하지 않고 직접 run한 web 컨�
 echo "start docker-compose up: ubuntu"
 sudo docker-compose -f /home/ubuntu/srv/ubuntu/docker-compose.prod.yml up --build -d
 
-#  코드 배포 (rsync) - venv 제외
-rsync -av --delete \
-    --exclude 'Weticket/venv/' \
-    --exclude 'newvenv/' \
-    --exclude 'Weticket/logs/venv/' \
-    ./ user@server:/home/ubuntu/srv/ubuntu/Weticket/
-
 #  run_expire_tickets.sh 실행 권한 적용
 chmod +x /home/ubuntu/srv/ubuntu/Weticket/run_expire_tickets.sh
 echo "[INFO] run_expire_tickets.sh 실행 권한 적용 완료"
