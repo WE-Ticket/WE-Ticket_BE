@@ -54,7 +54,16 @@ echo "[INFO] 가상환경 생성 완료"
 source "$VENV_DIR/bin/activate"
 
 pip install --upgrade pip
-pip install -r requirements.txt
+
+if ! python -m pip show django > /dev/null 2>&1; then
+    pip install django
+    echo "[INFO] Django 설치 완료"
+fi
+
+if ! python -m pip show pytz > /dev/null 2>&1; then
+    pip install pytz
+    echo "[INFO] pytz 설치 완료"
+fi
 
 # cron 등록
 (crontab -l 2>/dev/null \
