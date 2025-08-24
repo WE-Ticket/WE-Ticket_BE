@@ -241,7 +241,8 @@ class AbstractTicketInfoSerializer(serializers.ModelSerializer):
         return self._performance.performer.performer_name if self._performance.performer else None
 
     def get_session_datetime(self, obj):
-        return self._session.session_datetime
+        session_datetime = self._session.session_datetime
+        return localtime(session_datetime).replace(tzinfo=None).isoformat(timespec='seconds').replace('T', ' ')
         
     def get_venue_name(self, obj):
         return self._performance.venue_name
