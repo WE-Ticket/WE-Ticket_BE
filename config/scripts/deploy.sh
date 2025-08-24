@@ -50,10 +50,14 @@ fi
 python3 -m venv "$VENV_DIR"
 echo "[INFO] 가상환경 생성 완료"
 
-# 활성화
+# 가상환경 활성화
 source "$VENV_DIR/bin/activate"
 
+# pip 업그레이드 및 requirements 설치
 pip install --upgrade pip
+pip install -r requirements.txt
+
+echo "[INFO] 의존성 설치 완료"
 
 if ! python -m pip show django > /dev/null 2>&1; then
     pip install django
