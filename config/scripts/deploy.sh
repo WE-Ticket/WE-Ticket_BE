@@ -34,7 +34,7 @@ sudo docker-compose -f /home/ubuntu/srv/ubuntu/docker-compose.prod.yml up --buil
 
 #  코드 배포 (rsync) - venv 제외
 rsync -av --delete \
-    --exclude 'venv/' \
+    --exclude 'Weticket/venv/' \
     --exclude 'newvenv/' \
     --exclude 'Weticket/logs/venv/' \
     ./ user@server:/home/ubuntu/srv/ubuntu/Weticket/
