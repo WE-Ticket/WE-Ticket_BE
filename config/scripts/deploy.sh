@@ -49,9 +49,6 @@ cd /home/ubuntu/srv/ubuntu/Weticket
 python3 -m venv venv
 echo "[INFO] 가상환경 생성 완료"
 
-# 가상환경 활성화
-source "venv/bin/activate"
-
 # pip 업그레이드 및 requirements 설치
 pip install --upgrade pip
 pip install -r requirements.txt
@@ -67,12 +64,3 @@ if ! python -m pip show pytz > /dev/null 2>&1; then
     pip install pytz
     echo "[INFO] pytz 설치 완료"
 fi
-
-# cron 등록
-(crontab -l 2>/dev/null \
-  | grep -v 'run_expire_tickets.sh' \
-  | grep -v 'clear_cache.sh'; \
- echo "*/5 * * * * /home/ubuntu/srv/ubuntu/Weticket/run_expire_tickets.sh >> /home/ubuntu/srv/ubuntu/Weticket/cron.log 2>&1"; \
- echo "*/30 * * * * /usr/local/bin/clear_cache.sh") | crontab -
-
-echo "[INFO] cron 등록 완료: run_expire_tickets.sh (5분마다), clear_cache.sh (30분마다)"
