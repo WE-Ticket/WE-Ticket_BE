@@ -48,19 +48,3 @@ fi
 cd /home/ubuntu/srv/ubuntu/Weticket
 python3 -m venv venv
 echo "[INFO] 가상환경 생성 완료"
-
-# pip 업그레이드 및 requirements 설치
-pip install --upgrade pip
-pip install -r requirements.txt
-
-echo "[INFO] 의존성 설치 완료"
-
-if ! python -m pip show django > /dev/null 2>&1; then
-    pip install django
-    echo "[INFO] Django 설치 완료"
-fi
-
-if ! python -m pip show pytz > /dev/null 2>&1; then
-    pip install pytz
-    echo "[INFO] pytz 설치 완료"
-fi

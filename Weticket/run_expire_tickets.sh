@@ -11,6 +11,14 @@ else
     exit 1
 fi
 
+# 프로젝트 루트 이동
+cd /home/ubuntu/srv/ubuntu/Weticket || exit
+
+# pip 업그레이드
+python -m pip install --upgrade pip
+
+# requirements 설치
+python -m pip install -r requirements.txt
 # Django 환경 변수 설정
 export DJANGO_SETTINGS_MODULE=weticket.settings.prod
 export PYTHONPATH=$(pwd)
