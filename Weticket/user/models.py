@@ -40,6 +40,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     did = models.CharField(max_length=255, unique=True, null=True, blank=True)
     public_key = models.TextField(null=True, blank=True)
     
+    app_id = models.CharField(max_length=60, null=True, blank=True) # 앱 재설치 식별용
+    
     # 본인인증
     verification_level = models.CharField(
         max_length=20,

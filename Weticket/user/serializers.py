@@ -69,7 +69,9 @@ class SignUpSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     login_id = serializers.CharField()
     password = serializers.CharField()
-
+    app_id = serializers.CharField()
+    is_new_install = serializers.BooleanField()
+    
     def validate(self, data):
         try:
             user = User.objects.get(login_id=data['login_id'])
@@ -96,6 +98,10 @@ class LoginSerializer(serializers.Serializer):
             "refresh": str(refresh),
             "access": str(access),
         }
+        
+        if not data['app_id']:
+            raise serializers.ValidationError("필수 데이터 누락 (app_id)")
+        
         return data
 
     def get_tokens(self):
