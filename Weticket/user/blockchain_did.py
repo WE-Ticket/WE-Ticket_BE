@@ -7,15 +7,20 @@ from web3.exceptions import ContractLogicError, BadFunctionCallOutput, ABIFuncti
 
 load_dotenv()
 
-# 로컬 Hardhat/Besu 네트워크 연결
-w3 = Web3(Web3.HTTPProvider(os.getenv("BLOCKCHAIN_RPC_URL", "http://127.0.0.1:8545")))
 
-# 배포된 컨트랙트 주소 및 ABI
+CHAIN_URL = os.getenv("CHAIN_URL")
+PRIVATE_KEY = os.getenv("PRIVATE_KEY")
 CONTRACT_ADDRESS = Web3.to_checksum_address(os.getenv("DID_CONTRACT_ADDRESS"))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 with open(os.path.join(BASE_DIR, "open_did_abi.json"), "r") as f:
     contract_abi = json.load(f)
+
+# web3 인스턴스 생성
+w3 = Web3(Web3.HTTPProvider(CHAIN_URL))
+
+# 지갑 주소 (개인키로부터)
+account = w3.eth.account.from_key(PRIVATE_KEY)
 
 contract = w3.eth.contract(address=CONTRACT_ADDRESS, abi=contract_abi)
 
