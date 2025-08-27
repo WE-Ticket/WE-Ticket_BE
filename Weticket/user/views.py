@@ -136,6 +136,20 @@ class LoginView(views.APIView):
         if serializer.is_valid():
             user = serializer.user
             tokens = serializer.get_tokens()
+            
+            # 앱 삭제 후 재설치 시 처리
+            data = serializer.validated_data
+            app_id = data["app_id"]
+            is_new_install = data["is_new_install"]
+            if user.app_id == None: # 회원가입 후 첫 로그인 시
+                user.app_id = app_id # app_id 저장
+                user.save()
+            elif is_new_install or user.app_id != app_id: # 앱 재설치 시
+                user.verification_level = 'none' # 인증레벨/DID 초기화
+                user.did = None
+                user.app_id = app_id # app_id 업데이트
+                user.save()
+            
 
             return Response({
                 "message": "로그인 성공",
