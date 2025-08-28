@@ -154,10 +154,9 @@ def register_did_to_besu(did_doc: dict):
         # })
 
         signed_txn = w3.eth.account.sign_transaction(txn, private_key=SERVER_PRIVATE_KEY)
-        signed_tx_hex = signed_txn.raw_transaction.hex()
-        tx_hash = w3.eth.send_raw_transaction(signed_tx_hex.raw_transaction)
-
-        
+        tx_hash = w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+        # signed_tx_hex = signed_txn.raw_transaction.hex()
+        # tx_hash = w3.eth.send_raw_transaction(signed_tx_hex.raw_transaction)
 
         receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
         print("[REG] mined on chain:", w3.eth.chain_id, "block:", receipt.blockNumber)
