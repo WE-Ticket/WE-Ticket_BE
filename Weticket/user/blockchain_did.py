@@ -138,21 +138,22 @@ def register_did_to_besu(did_doc: dict):
         
         nonce = w3.eth.get_transaction_count(SERVER_ACCOUNT_ADDRESS)
     
-        txn = contract.functions.registDidDoc(did_doc_tuple).build_transaction({
-            'from': SERVER_ACCOUNT_ADDRESS,
-            'nonce': nonce,
-            'gas': gas_limit,
-            'maxFeePerGas': w3.to_wei('20', 'gwei'),
-            'maxPriorityFeePerGas': w3.to_wei('1', 'gwei'),
-            'chainId': w3.eth.chain_id,
-        })
-
         # txn = contract.functions.registDidDoc(did_doc_tuple).build_transaction({
         #     'from': SERVER_ACCOUNT_ADDRESS,
         #     'nonce': nonce,
-        #     'gas': 500000,
-        #     'gasPrice': w3.to_wei('10', 'gwei'),
+        #     'gas': gas_limit,
+        #     'maxFeePerGas': w3.to_wei('20', 'gwei'),
+        #     'maxPriorityFeePerGas': w3.to_wei('1', 'gwei'),
+        #     'chainId': w3.eth.chain_id,
         # })
+
+        txn = contract.functions.registDidDoc(did_doc_tuple).build_transaction({
+            'from': SERVER_ACCOUNT_ADDRESS,
+            'nonce': nonce,
+            'gas': 500000,
+            'gasPrice': 0, 
+            "value" : 0
+        })
 
         signed_txn = w3.eth.account.sign_transaction(txn, private_key=SERVER_PRIVATE_KEY)
         # tx_hash = signed_txn.raw_transaction.hex()
