@@ -1,4 +1,5 @@
 # blockchain_did.py
+import requests
 from web3 import Web3, Account
 import json
 import os
@@ -154,10 +155,32 @@ def register_did_to_besu(did_doc: dict):
         # })
 
         signed_txn = w3.eth.account.sign_transaction(txn, private_key=SERVER_PRIVATE_KEY)
-        tx_hash = signed_txn.raw_transaction.hex()
+        # tx_hash = signed_txn.raw_transaction.hex()
         # tx_hash = w3.eth.send_raw_transaction(signed_txn.raw_transaction)
 
-        receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
+        ###############33 did doc 디버깅################
+        signed_tx_hex = signed_txn.raw_transaction.hex()
+
+        # 3. Omnione RPC로 전송
+        payload = {
+            "jsonrpc": "2.0",
+            "method": "eth_sendRawTransaction",
+            "params": [signed_tx_hex],
+            "id": 1
+        }
+
+        response = requests.post(CHAIN_URL, json=payload)
+        result = response.json()
+
+        if "error" in result:
+            raise Exception(f"Transaction failed: {result['error']}")
+
+        tx_hash = result.get("result")
+        print(f"Transaction sent, tx_hash: {tx_hash}")
+
+        receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
+
+        # receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
         print("[REG] mined on chain:", w3.eth.chain_id, "block:", receipt.blockNumber)
         print(f"[estimateGas] {gas_est}, using gas limit: {gas_limit}")
 
