@@ -137,6 +137,7 @@ def register_did_to_besu(did_doc: dict):
         # --- 2. 튜플을 인자로 하여 트랜잭션 생성 ---
         
         nonce = w3.eth.get_transaction_count(SERVER_ACCOUNT_ADDRESS)
+        # nonce = get_next_nonce(w3, account.address)
     
         # txn = contract.functions.registDidDoc(did_doc_tuple).build_transaction({
         #     'from': SERVER_ACCOUNT_ADDRESS,
@@ -150,7 +151,7 @@ def register_did_to_besu(did_doc: dict):
         txn = contract.functions.registDidDoc(did_doc_tuple).build_transaction({
             'from': SERVER_ACCOUNT_ADDRESS,
             'nonce': nonce,
-            'gas': 500000,
+            'gas': gas_limit,
             'gasPrice': 0, 
             "value" : 0
         })
