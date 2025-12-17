@@ -1,0 +1,57 @@
+name: Deploy to EC2
+# 0822  env vars 수정 후 배포 시도 
+on:
+  push:
+    branches:
+      # - main # main브랜치에 push했을 때
+      - develop
+  pull_request:
+    branches:
+      # - main # main브랜치에 pr 날렸을 때
+      - release
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      # GitHub 레포지토리를 체크아웃
+      - name: checkout
+        uses: actions/checkout@master
+
+      # Action Secret에 설정한 ENV_VARS 값을 .env 파일로 만듦
+      - name: create env file
+        run: |
+          touch .env
+          echo "${{ secrets.ENV_VARS }}" >> .env
+
+      # EC2에 접속해 원격디렉토리 생성
+      - name: create .env on remote server
+        uses: appleboy/ssh-action@v0.1.4
+        with:
+          host: ${{ secrets.HOST }}
+          username: ubuntu
+          key: ${{ secrets.KEY }}
+          script: |
+            echo "${{ secrets.ENV_VARS }}" > /home/ubuntu/srv/ubuntu/Weticket/.env
+
+      # SSH 키를 통해 소스 코드를 EC2 인스턴스(서버)로 복사
+      - name: copy source via ssh key
+        uses: burnett01/rsync-deployments@4.1
+        with:
+          switches: -avzr --delete --exclude='__pycache__' --exclude='*.pyc'
+          path: ./
+          remote_path: /home/ubuntu/srv/ubuntu/
+          remote_host: ${{ secrets.HOST }}
+          remote_user: ubuntu
+          remote_key: ${{ secrets.KEY }}
+
+      # 서버에 접속한 뒤 deploy.sh(배포 스크립트)를 실행
+      - name: executing remote ssh commands using password
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.HOST }}
+          username: ubuntu
+          key: ${{ secrets.KEY }}
+          script: |
+            sh /home/ubuntu/srv/ubuntu/config/scripts/deploy.sh
